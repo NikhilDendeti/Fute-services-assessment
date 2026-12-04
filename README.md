@@ -56,7 +56,7 @@ npm run dev            # http://localhost:3000
 
 Design: the UI follows the FUTÉ brand language (paper `#f1eee8`, ink `#151513`, red `#c8192f`, sand `#d6cfc5`; Georgia serif display type; square corners; uppercase tracked labels). Tokens live in `frontend/app/globals.css`. Each organisation's `primary_color` (from its YAML/settings) accents the shell, so tenants are visually distinct (Alpha red, Beta teal). Wording is deliberately plain and buyer/team-centred ("approved vision", "who needs to act").
 
-Frontend pages: `/login`, `/dashboard` (role-aware home), `/projects`, `/projects/[id]` (versions, upload, AI comparison + retry, current state), `/review` (pending/rejected, approve/reject with comment), `/changes/[id]` (detail + decision history), `/feed` (approved changes), `/alerts`, `/admin` (settings, members, roles, audit log). Navigation items follow the user's permissions, but the server enforces everything.
+Frontend pages: `/` (public landing page with an in-browser interactive demo using the sample briefs; the main button becomes "Open dashboard" when signed in), `/login`, `/dashboard` (role-aware home), `/projects`, `/projects/[id]` (versions, upload, AI comparison + retry, current state), `/review` (pending/rejected, approve/reject with comment), `/changes/[id]` (detail + decision history), `/feed` (approved changes), `/alerts`, `/admin` (settings, members, roles, audit log). Navigation items follow the user's permissions, but the server enforces everything.
 
 API docs: `http://localhost:8000/api/v1/docs`. Test accounts (from `config/orgs/*.yaml`): `designer@alpha.test`, `reviewer@alpha.test`, `marketing@alpha.test`, `reviewer@beta.test`, plus `orgadmin@alpha.test` (extra, for the admin screens). Passwords are never stored in the repo.
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, ErrorBox, Eyebrow, Field, Spinner, inputClass } from "@/components/ui";
@@ -60,6 +61,9 @@ export default function LoginPage() {
 
       <section className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
+          <Link href="/" className="mb-8 inline-block text-[11px] font-semibold uppercase tracking-[0.16em] text-smoke hover:text-ink">
+            ← Back to home
+          </Link>
           <Eyebrow>Sign in</Eyebrow>
           <h2 className="display mb-6 mt-1 text-3xl">Welcome back</h2>
           <ErrorBox message={error} />
