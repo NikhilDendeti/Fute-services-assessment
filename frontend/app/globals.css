@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/*
+  Design tokens follow the FUTÉ brand language (paper / ink / red / sand, serif display type,
+  square corners, uppercase tracked labels, hairline rules). Warm greys replace Tailwind's cool greys
+  so every existing gray-* utility harmonises with the palette.
+*/
+:root {
+  --ink: #151513;
+  --paper: #f1eee8;
+  --surface: #fbfaf7;
+  --sand: #d6cfc5;
+  --smoke: #706a62;
+  --fute: #c8192f;
+  --brand: #c8192f; /* overridden per organisation by the app shell */
+  --background: var(--paper);
+  --foreground: var(--ink);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sand: var(--sand);
+  --color-smoke: var(--smoke);
+  --color-fute: var(--fute);
+  --color-brand: var(--brand);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@theme {
+  --color-white: #fbfaf7;
+  --color-gray-50: #faf8f4;
+  --color-gray-100: #f1eee8;
+  --color-gray-200: #e3ded5;
+  --color-gray-300: #d6cfc5;
+  --color-gray-400: #a59f96;
+  --color-gray-500: #706a62;
+  --color-gray-600: #5a554e;
+  --color-gray-700: #3f3b36;
+  --color-gray-800: #2a2723;
+  --color-gray-900: #151513;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.display {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+.eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--fute);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,84 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { ChangeCard } from "@/components/ChangeCard";
+import { Empty, ErrorBox, Loading, NoAccess, PageHeader, Tabs } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import type { Change, Paginated } from "@/lib/types";
+import { useFetch } from "@/lib/useFetch";
+
+function ReviewQueue() {
+  const params = useSearchParams();
+  const { can } = useAuth();
+  const [status, setStatus] = useState<"pending" | "rejected">("pending");
+
+  const extra = new URLSearchParams();
+  for (const key of ["project", "comparison"]) {
+    const v = params.get(key);
+    if (v) extra.set(key, v);
+  }
+  const q = (s: string) => `/changes?status=${s}&page_size=200${extra.toString() ? `&${extra.toString()}` : ""}`;
+  const allowed = can("change.view_pending");
+  const pending = useFetch<Paginated<Change>>(allowed ? q("pending") : null);
+  const rejected = useFetch<Paginated<Change>>(allowed ? q("rejected") : null);
+  const active = status === "pending" ? pending : rejected;
+  const filtered = params.get("project") || params.get("comparison");
+
+  function reloadBoth() {
+    pending.reload();
+    rejected.reload();
+  }
+
+  if (!allowed) return <NoAccess what="the review queue" />;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Review"
+        title="Decide what becomes current"
+        subtitle={
+          can("change.review")
+            ? "Each change is checked against both briefs. Approve it, or reject it with a reason. Only approved changes become current."
+            : "A read-only view of changes waiting for a reviewer."
+        }
+        actions={
+          filtered && (
+            <Link href="/review" className="text-xs font-semibold uppercase tracking-[0.14em] text-brand hover:underline">
+              Clear filter ×
+            </Link>
+          )
+        }
+      />
+      <Tabs
+        tabs={[
+          { id: "pending", label: "Pending", count: pending.data?.count },
+          { id: "rejected", label: "Rejected", count: rejected.data?.count },
+        ]}
+        active={status}
+        onChange={setStatus}
+      />
+      <ErrorBox message={active.error?.message} />
+      {active.loading && !active.data ? (
+        <Loading />
+      ) : active.data && active.data.results.length === 0 ? (
+        <Empty>{status === "pending" ? "Nothing waiting for review. New changes appear here after an AI comparison." : "No rejected changes."}</Empty>
+      ) : (
+        <div className="space-y-5">
+          {active.data?.results.map((c) => (
+            <ChangeCard key={c.id} change={c} onDecided={reloadBoth} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function ReviewPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ReviewQueue />
+    </Suspense>
+  );
+}
