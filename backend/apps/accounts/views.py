@@ -86,6 +86,15 @@ class CsrfView(APIView):
         return Response({"detail": "CSRF cookie set."})
 
 
+class SessionView(APIView):
+    """Is there a signed-in session? Always 200, so anonymous visitors don't trigger 401 errors in the browser."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"authenticated": bool(request.user and request.user.is_authenticated)})
+
+
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
 

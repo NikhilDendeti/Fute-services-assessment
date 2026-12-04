@@ -72,6 +72,12 @@ def test_me_endpoint_lists_permissions(world):
     assert "change.view_approved" in me["current"]["permissions"]
 
 
+def test_session_endpoint_reports_state_without_401(world):
+    anon = APIClient().get(f"{API}/auth/session")
+    assert anon.status_code == 200 and anon.json() == {"authenticated": False}
+    assert world["designer"].get(f"{API}/auth/session").json() == {"authenticated": True}
+
+
 def test_login_and_logout(world):
     c = APIClient()
     assert c.post(f"{API}/auth/login", {"email": "designer@alpha.test", "password": "wrong"}, format="json").status_code == 401

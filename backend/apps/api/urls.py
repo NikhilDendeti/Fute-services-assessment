@@ -3,7 +3,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.routers import SimpleRouter
 
-from apps.accounts.views import CsrfView, LoginView, LogoutView, MeView
+from apps.accounts.views import CsrfView, LoginView, LogoutView, MeView, SessionView
 from apps.alerts.views import AlertViewSet
 from apps.api.views import HealthView, ReadyView
 from apps.audit.views import AuditLogListView
@@ -29,6 +29,7 @@ urlpatterns = [
     path("auth/csrf", CsrfView.as_view()),
     path("auth/login", LoginView.as_view()),
     path("auth/logout", LogoutView.as_view()),
+    path("auth/session", SessionView.as_view()),
     path("me", MeView.as_view()),
     # organisation
     path("org", OrgView.as_view()),
