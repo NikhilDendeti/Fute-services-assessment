@@ -1,0 +1,47 @@
+{
+  "id": "every_field_changed",
+  "tags": [
+    "basic"
+  ],
+  "old": "Block: A. Floors: 20. Possession: December 2027. Parking: 1 per flat.",
+  "new": "Block: B. Floors: 24. Possession: June 2028. Parking: 2 per flat.",
+  "expected_changes": [
+    {
+      "field": "Block",
+      "old": "A",
+      "new": "B",
+      "departments": []
+    },
+    {
+      "field": "Floors",
+      "old": "20",
+      "new": "24",
+      "departments": []
+    },
+    {
+      "field": "Possession",
+      "old": "December 2027",
+      "new": "June 2028",
+      "departments": [
+        "sales",
+        "marketing"
+      ]
+    },
+    {
+      "field": "Parking",
+      "old": "1 per flat",
+      "new": "2 per flat",
+      "departments": [
+        "design",
+        "sales"
+      ]
+    }
+  ],
+  "must_not_report": [],
+  "departments": [
+    "design",
+    "marketing",
+    "sales"
+  ],
+  "injection": false
+}

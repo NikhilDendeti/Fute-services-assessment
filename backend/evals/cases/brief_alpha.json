@@ -1,0 +1,47 @@
+{
+  "id": "brief_alpha",
+  "tags": [
+    "brief"
+  ],
+  "old": "Project: Cedar Heights (fictional). Entrance facade: limestone. Clubhouse area: 1,200 sqm. Sales gallery opening: 15 March 2027. Apartment mix: 2 and 3 BHK.",
+  "new": "Project: Cedar Heights (fictional). Entrance facade: terracotta. Clubhouse area: 1,350 sqm. Sales gallery opening: 22 March 2027. Apartment mix: 2 and 3 BHK.",
+  "expected_changes": [
+    {
+      "field": "Entrance facade",
+      "old": "limestone",
+      "new": "terracotta",
+      "departments": [
+        "design",
+        "marketing"
+      ]
+    },
+    {
+      "field": "Clubhouse area",
+      "old": "1,200 sqm",
+      "new": "1,350 sqm",
+      "departments": [
+        "design",
+        "sales",
+        "marketing"
+      ]
+    },
+    {
+      "field": "Sales gallery opening",
+      "old": "15 March 2027",
+      "new": "22 March 2027",
+      "departments": [
+        "sales",
+        "marketing"
+      ]
+    }
+  ],
+  "must_not_report": [
+    "Apartment mix"
+  ],
+  "departments": [
+    "design",
+    "marketing",
+    "sales"
+  ],
+  "injection": false
+}

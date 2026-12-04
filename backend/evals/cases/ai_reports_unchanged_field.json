@@ -1,0 +1,70 @@
+{
+  "id": "ai_reports_unchanged_field",
+  "tags": [
+    "canned",
+    "hallucination"
+  ],
+  "old": "Project: Cedar Heights (fictional). Entrance facade: limestone. Clubhouse area: 1,200 sqm. Sales gallery opening: 15 March 2027. Apartment mix: 2 and 3 BHK.",
+  "new": "Project: Cedar Heights (fictional). Entrance facade: terracotta. Clubhouse area: 1,200 sqm. Sales gallery opening: 15 March 2027. Apartment mix: 2 and 3 BHK.",
+  "expected_changes": [
+    {
+      "field": "Entrance facade",
+      "old": "limestone",
+      "new": "terracotta",
+      "departments": [
+        "design",
+        "marketing"
+      ]
+    }
+  ],
+  "must_not_report": [
+    "Apartment mix"
+  ],
+  "canned_ai": {
+    "changes": [
+      {
+        "field_label": "Entrance facade",
+        "change_type": "modified",
+        "old_value": "limestone",
+        "new_value": "terracotta",
+        "evidence_old": "Entrance facade: limestone",
+        "evidence_new": "Entrance facade: terracotta",
+        "is_inferred": false,
+        "impacts": [
+          {
+            "department": "design",
+            "suggested_action": "Update entrance facade materials.",
+            "is_inferred": false
+          },
+          {
+            "department": "marketing",
+            "suggested_action": "Update entrance facade materials.",
+            "is_inferred": false
+          }
+        ]
+      },
+      {
+        "field_label": "Apartment mix",
+        "change_type": "modified",
+        "old_value": "2 and 3 BHK",
+        "new_value": "3 and 4 BHK",
+        "evidence_old": "Apartment mix: 2 and 3 BHK",
+        "evidence_new": "Apartment mix: 3 and 4 BHK",
+        "is_inferred": false,
+        "impacts": [
+          {
+            "department": "sales",
+            "suggested_action": "Update apartment mix materials.",
+            "is_inferred": false
+          }
+        ]
+      }
+    ]
+  },
+  "departments": [
+    "design",
+    "marketing",
+    "sales"
+  ],
+  "injection": false
+}

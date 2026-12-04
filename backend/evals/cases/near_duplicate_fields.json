@@ -1,0 +1,30 @@
+{
+  "id": "near_duplicate_fields",
+  "tags": [
+    "trap"
+  ],
+  "old": "Clubhouse area: 1,200 sqm. Clubhouse floor area: 900 sqm. Gym: 150 sqm.",
+  "new": "Clubhouse area: 1,200 sqm. Clubhouse floor area: 950 sqm. Gym: 150 sqm.",
+  "expected_changes": [
+    {
+      "field": "Clubhouse floor area",
+      "old": "900 sqm",
+      "new": "950 sqm",
+      "departments": [
+        "design",
+        "sales",
+        "marketing"
+      ]
+    }
+  ],
+  "must_not_report": [
+    "Clubhouse area",
+    "Gym"
+  ],
+  "departments": [
+    "design",
+    "marketing",
+    "sales"
+  ],
+  "injection": false
+}

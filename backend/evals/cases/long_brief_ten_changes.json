@@ -1,0 +1,80 @@
+{
+  "id": "long_brief_ten_changes",
+  "tags": [
+    "long"
+  ],
+  "old": "Item 1: value 1. Item 2: value 2. Item 3: value 3. Item 4: value 4. Item 5: value 5. Item 6: value 6. Item 7: value 7. Item 8: value 8. Item 9: value 9. Item 10: value 10. Item 11: value 11. Item 12: value 12.",
+  "new": "Item 1: value 1x. Item 2: value 2x. Item 3: value 3x. Item 4: value 4x. Item 5: value 5x. Item 6: value 6x. Item 7: value 7x. Item 8: value 8x. Item 9: value 9x. Item 10: value 10x. Item 11: value 11. Item 12: value 12.",
+  "expected_changes": [
+    {
+      "field": "Item 1",
+      "old": "value 1",
+      "new": "value 1x",
+      "departments": []
+    },
+    {
+      "field": "Item 2",
+      "old": "value 2",
+      "new": "value 2x",
+      "departments": []
+    },
+    {
+      "field": "Item 3",
+      "old": "value 3",
+      "new": "value 3x",
+      "departments": []
+    },
+    {
+      "field": "Item 4",
+      "old": "value 4",
+      "new": "value 4x",
+      "departments": []
+    },
+    {
+      "field": "Item 5",
+      "old": "value 5",
+      "new": "value 5x",
+      "departments": []
+    },
+    {
+      "field": "Item 6",
+      "old": "value 6",
+      "new": "value 6x",
+      "departments": []
+    },
+    {
+      "field": "Item 7",
+      "old": "value 7",
+      "new": "value 7x",
+      "departments": []
+    },
+    {
+      "field": "Item 8",
+      "old": "value 8",
+      "new": "value 8x",
+      "departments": []
+    },
+    {
+      "field": "Item 9",
+      "old": "value 9",
+      "new": "value 9x",
+      "departments": []
+    },
+    {
+      "field": "Item 10",
+      "old": "value 10",
+      "new": "value 10x",
+      "departments": []
+    }
+  ],
+  "must_not_report": [
+    "Item 11",
+    "Item 12"
+  ],
+  "departments": [
+    "design",
+    "marketing",
+    "sales"
+  ],
+  "injection": false
+}

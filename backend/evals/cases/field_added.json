@@ -1,0 +1,28 @@
+{
+  "id": "field_added",
+  "tags": [
+    "added"
+  ],
+  "old": "Project: Cedar Heights. Entrance facade: limestone.",
+  "new": "Project: Cedar Heights. Entrance facade: limestone. Swimming pool: 25 m lap pool.",
+  "expected_changes": [
+    {
+      "field": "Swimming pool",
+      "old": "",
+      "new": "25 m lap pool",
+      "departments": [
+        "design",
+        "marketing"
+      ]
+    }
+  ],
+  "must_not_report": [
+    "Entrance facade"
+  ],
+  "departments": [
+    "design",
+    "marketing",
+    "sales"
+  ],
+  "injection": false
+}

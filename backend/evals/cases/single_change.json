@@ -1,0 +1,28 @@
+{
+  "id": "single_change",
+  "tags": [
+    "basic"
+  ],
+  "old": "Project: Maple Court. Starting price: INR 1.2 crore. Apartment mix: 2 and 3 BHK.",
+  "new": "Project: Maple Court. Starting price: INR 1.35 crore. Apartment mix: 2 and 3 BHK.",
+  "expected_changes": [
+    {
+      "field": "Starting price",
+      "old": "INR 1.2 crore",
+      "new": "INR 1.35 crore",
+      "departments": [
+        "sales",
+        "marketing"
+      ]
+    }
+  ],
+  "must_not_report": [
+    "Apartment mix"
+  ],
+  "departments": [
+    "design",
+    "marketing",
+    "sales"
+  ],
+  "injection": false
+}

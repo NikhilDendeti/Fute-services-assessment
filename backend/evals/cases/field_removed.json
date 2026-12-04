@@ -1,0 +1,28 @@
+{
+  "id": "field_removed",
+  "tags": [
+    "removed"
+  ],
+  "old": "Project: Cedar Heights. Entrance facade: limestone. Rooftop garden: 400 sqm.",
+  "new": "Project: Cedar Heights. Entrance facade: limestone.",
+  "expected_changes": [
+    {
+      "field": "Rooftop garden",
+      "old": "400 sqm",
+      "new": "",
+      "departments": [
+        "design",
+        "marketing"
+      ]
+    }
+  ],
+  "must_not_report": [
+    "Entrance facade"
+  ],
+  "departments": [
+    "design",
+    "marketing",
+    "sales"
+  ],
+  "injection": false
+}
