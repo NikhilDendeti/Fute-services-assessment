@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -7,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import ratelimit
+from apps.accounts.models import User
 from apps.api.errors import ServiceError
 from apps.audit.models import record
 from apps.rbac.models import Membership
@@ -50,6 +52,24 @@ def me_payload(request):
     return payload
 
 
+def audit_auth_event(request, action, *, email, user=None, actor=None):
+    """
+    Record a sign-in event against every organisation the account belongs to, so each org's admins can see
+    sign-ins, failures and lockouts for their own people. Events for emails that match no account are kept with
+    no organisation (visible to nobody). This never changes the HTTP response, so it cannot leak which emails exist.
+    """
+    account = user or User.objects.filter(email=email).first()
+    orgs = []
+    if account is not None:
+        orgs = [m.org for m in Membership.objects.filter(user=account, is_active=True, org__is_active=True)
+                .select_related("org")]
+    metadata = {"email": email}
+    if not orgs:
+        record(org=None, actor=actor, action=action, metadata=metadata, request=request)
+    for org in orgs:
+        record(org=org, actor=actor, action=action, metadata=metadata, request=request)
+
+
 class LoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -61,14 +81,15 @@ class LoginView(APIView):
         ratelimit.ensure_allowed(request, email)  # 429 while locked out (checked even for correct passwords)
         user = authenticate(request._request, username=email, password=ser.validated_data["password"])
         if user is None or not user.is_active:
-            ratelimit.record_failure(request, email)
-            record(org=None, actor=None, action="auth.login_failed",
-                   metadata={"email": email}, request=request)
+            failures = ratelimit.record_failure(request, email)
+            audit_auth_event(request, "auth.login_failed", email=email)
+            if failures == settings.LOGIN_MAX_FAILURES_PER_EMAIL:  # the attempt that tripped the lockout
+                audit_auth_event(request, "auth.locked_out", email=email)
             raise ServiceError("invalid_credentials", "Invalid email or password.", 401)
         ratelimit.clear(email)
         login(request._request, user)
         request.user = user
-        record(org=None, actor=user, action="auth.login", request=request)
+        audit_auth_event(request, "auth.login", email=email, user=user, actor=user)
         return Response(me_payload(request))
 
 

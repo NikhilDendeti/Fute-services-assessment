@@ -52,8 +52,10 @@ def ensure_allowed(request, email):
 
 
 def record_failure(request, email):
+    """Count a failed sign-in. Returns the email's failure count in the current window (first key is the email)."""
     now = timezone.now()
-    for key, _limit in _keys(request, email):
+    email_failures = 0
+    for index, (key, _limit) in enumerate(_keys(request, email)):
         with transaction.atomic():
             row, _ = LoginAttempt.objects.select_for_update().get_or_create(
                 key=key, defaults={"failures": 0, "window_started": now}
@@ -62,7 +64,10 @@ def record_failure(request, email):
                 row.failures, row.window_started = 0, now
             row.failures += 1
             row.save(update_fields=["failures", "window_started"])
+            if index == 0:
+                email_failures = row.failures
     LoginAttempt.objects.filter(window_started__lt=now - _window() * 4).delete()  # opportunistic cleanup
+    return email_failures
 
 
 def clear(email):

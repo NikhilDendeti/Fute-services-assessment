@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from rest_framework import mixins, serializers, viewsets
@@ -63,7 +64,8 @@ class RoleViewSet(OrgScopedMixin, mixins.ListModelMixin, mixins.CreateModelMixin
         with transaction.atomic():
             role = serializer.save(org=self.request.org, is_system=False)
             RolePermission.objects.bulk_create([RolePermission(role=role, permission=p) for p in perms])
-        record(org=self.request.org, actor=self.request.user, action="role.created", entity=role, request=self.request)
+        record(org=self.request.org, actor=self.request.user, action="role.created", entity=role,
+               metadata={"role": role.key, "name": role.name, "permissions": len(perms)}, request=self.request)
 
     def perform_update(self, serializer):
         self._guard_mutable(serializer.instance)
@@ -74,13 +76,16 @@ class RoleViewSet(OrgScopedMixin, mixins.ListModelMixin, mixins.CreateModelMixin
                 _assert_can_grant(self.request.membership, [p.code for p in perms])
                 RolePermission.objects.filter(role=role).delete()
                 RolePermission.objects.bulk_create([RolePermission(role=role, permission=p) for p in perms])
-        record(org=self.request.org, actor=self.request.user, action="role.updated", entity=role, request=self.request)
+        record(org=self.request.org, actor=self.request.user, action="role.updated", entity=role,
+               metadata={"role": role.key, "name": role.name, "permissions": None if perms is None else len(perms)},
+               request=self.request)
 
     def perform_destroy(self, instance):
         self._guard_mutable(instance)
         if instance.memberships.exists():
             raise ServiceError("role_in_use", "Role is assigned to members.", 409)
-        record(org=self.request.org, actor=self.request.user, action="role.deleted", entity=instance, request=self.request)
+        record(org=self.request.org, actor=self.request.user, action="role.deleted", entity=instance,
+               metadata={"role": instance.key, "name": instance.name}, request=self.request)
         instance.delete()
 
 
@@ -130,14 +135,18 @@ class MemberViewSet(OrgScopedMixin, mixins.ListModelMixin, mixins.CreateModelMix
                 password = data.get("password")
                 if not password:
                     raise ServiceError("password_required", "A password is required for a new user.", 422)
-                validate_password(password)
+                try:
+                    validate_password(password)
+                except DjangoValidationError as exc:  # weak/common/short password -> a clear 400, not a 500
+                    raise serializers.ValidationError({"password": list(exc.messages)})
                 user = User.objects.create_user(email, password, full_name=data["user"].get("full_name", ""))
             try:
                 membership = Membership.objects.create(
                     user=user, org=request.org, role=role, department=data.get("department"))
             except IntegrityError:
                 raise ServiceError("already_member", "This user is already a member of the organisation.", 409)
-        record(org=request.org, actor=request.user, action="member.added", entity=membership, request=request)
+        record(org=request.org, actor=request.user, action="member.added", entity=membership,
+               metadata={"member": user.email, "role": role.key}, request=request)
         return Response(self.get_serializer(membership).data, status=201)
 
     def perform_update(self, serializer):
@@ -156,6 +165,7 @@ class MemberViewSet(OrgScopedMixin, mixins.ListModelMixin, mixins.CreateModelMix
             instance.user.full_name = user_data["full_name"]
             instance.user.save(update_fields=["full_name"])
         record(org=self.request.org, actor=self.request.user, action="member.updated", entity=instance,
+               metadata={"member": instance.user.email, "role": instance.role.key, "is_active": instance.is_active},
                request=self.request)
 
     def perform_destroy(self, instance):  # soft delete: deactivate the membership
@@ -164,4 +174,4 @@ class MemberViewSet(OrgScopedMixin, mixins.ListModelMixin, mixins.CreateModelMix
         instance.is_active = False
         instance.save(update_fields=["is_active"])
         record(org=self.request.org, actor=self.request.user, action="member.deactivated", entity=instance,
-               request=self.request)
+               metadata={"member": instance.user.email, "role": instance.role.key}, request=self.request)
