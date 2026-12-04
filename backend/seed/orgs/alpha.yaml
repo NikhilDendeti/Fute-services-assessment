@@ -18,5 +18,7 @@ members:
   - {email: reviewer@alpha.test, full_name: Alpha Reviewer, role: reviewer}
   - {email: marketing@alpha.test, full_name: Alpha Marketing, role: marketing, department: marketing}
   - {email: orgadmin@alpha.test, full_name: Alpha Org Admin, role: org_admin}
+routing_rules:  # extra rules on top of the defaults; admins can add more under Admin > Routing
+  - {department: sales, keywords: ["tower"], action: "Check the {field} details in the sales deck."}
 projects:
   - {code: A, name: Cedar Heights, description: "Fictional residential project (Project A)"}

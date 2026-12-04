@@ -8,7 +8,7 @@ from django.db import transaction
 
 from apps.projects.models import Project
 from apps.rbac.models import Membership, Role
-from apps.tenancy.models import Department, Organisation, OrganisationSettings
+from apps.tenancy.models import Department, Organisation, OrganisationSettings, RoutingRule
 from apps.tenancy.services import ensure_default_rules
 
 User = get_user_model()
@@ -42,5 +42,10 @@ def onboard_org(path, default_password=None):
         for p in spec.get("projects", []):
             Project.objects.update_or_create(org=org, code=p["code"],
                                              defaults={"name": p["name"], "description": p.get("description", "")})
+        for spec_rule in spec.get("routing_rules", []):  # additive: never deletes rules an admin created in the app
+            for keyword in spec_rule["keywords"]:
+                RoutingRule.objects.get_or_create(
+                    org=org, department=depts[spec_rule["department"]], keyword=keyword.strip().casefold(),
+                    defaults={"action_template": spec_rule.get("action", "")})
         ensure_default_rules(org)
     return org, created_creds
