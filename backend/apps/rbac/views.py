@@ -136,7 +136,8 @@ class MemberViewSet(OrgScopedMixin, mixins.ListModelMixin, mixins.CreateModelMix
                 if not password:
                     raise ServiceError("password_required", "A password is required for a new user.", 422)
                 try:
-                    validate_password(password)
+                    # an unsaved User lets the similarity validator compare the password with the email and name
+                    validate_password(password, user=User(email=email, full_name=data["user"].get("full_name", "")))
                 except DjangoValidationError as exc:  # weak/common/short password -> a clear 400, not a 500
                     raise serializers.ValidationError({"password": list(exc.messages)})
                 user = User.objects.create_user(email, password, full_name=data["user"].get("full_name", ""))

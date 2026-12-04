@@ -34,6 +34,33 @@ def test_weak_password_on_new_member_is_a_400_with_a_reason(world):
     assert User.objects.count() == before  # nothing was created
 
 
+def _add(admin, email, password, name=""):
+    return admin.post(f"{API}/org/members", {"email": email, "full_name": name, "role": "marketing", "password": password},
+                      format="json")
+
+
+def test_password_policy_rejects_all_digit_short_and_similar_passwords(world):
+    """Regression for the live probe: a 12-digit numeric password used to be accepted."""
+    admin = _admin(world)
+    before = User.objects.count()
+    cases = {
+        "numeric only": ("probe1@alpha.test", "987654321098", ""),
+        "too short (9)": ("probe2@alpha.test", "Xk7-pQ2mZ", ""),
+        "contains the email": ("jordan.rivera@alpha.test", "jordan.rivera-2026!", ""),
+        "contains the name": ("probe4@alpha.test", "Priya Sharma 2026!", "Priya Sharma"),
+    }
+    for label, (email, password, name) in cases.items():
+        res = _add(admin, email, password, name)
+        assert res.status_code == 400, label
+        assert res.json()["error"]["details"]["password"], label
+    assert User.objects.count() == before  # none of them created an account
+
+
+def test_a_strong_unrelated_password_is_accepted(world):
+    admin = _add(_admin(world), "fine@alpha.test", "Tq9-vLw4-Hn2x!", "Fiona Fine")
+    assert admin.status_code == 201
+
+
 def test_strong_password_still_creates_the_member(world):
     admin = _admin(world)
     res = admin.post(f"{API}/org/members", {"email": "ok@alpha.test", "role": "marketing", "password": "Zq7-long-enough-pass"},
