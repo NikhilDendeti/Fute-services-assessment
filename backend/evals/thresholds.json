@@ -1,0 +1,8 @@
+{
+  "change_recall": 0.95,
+  "change_precision": 0.95,
+  "value_accuracy": 0.95,
+  "evidence_validity": 0.95,
+  "department_coverage": 0.95,
+  "hallucination_rate": 0.0
+}
