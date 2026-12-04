@@ -167,7 +167,7 @@ cd backend
 | Before (validators only) | 100% | 91.2% | 8.8% | 72.5% | 1/3 |
 | After (guardrails + routing rules) | 100% | 100% | 0% | 100% | 3/3 |
 
-Reports: [`baseline_fake_raw.md`](backend/evals/reports/baseline_fake_raw.md) and [`fake_v3_guardrails_rules.md`](backend/evals/reports/fake_v3_guardrails_rules.md). **Honest scope:** the offline provider is a deterministic rule-based stand-in, so this table proves the guardrails, validators and routing rules, not the language model itself; the cases that replay model failures are simulations of known failure modes. Quality of the real model is measured by the `--provider openai` run, which costs a few cents and is not included in these reports. The dataset is small and synthetic, so treat the numbers as directional.
+Reports: [`baseline_fake_raw.md`](backend/evals/reports/baseline_fake_raw.md) and [`fake_v3_guardrails_rules.md`](backend/evals/reports/fake_v3_guardrails_rules.md). **Honest scope:** the offline provider is a deterministic rule-based stand-in, so this table proves the guardrails, validators and routing rules, not the language model itself; the cases that replay model failures are simulations of known failure modes. **Live result:** `run_evals --provider openai --runs 3 --rules` was run on the deployed backend (`gpt-4o-mini`, prompt v3, guardrails and routing on): **every gate in `thresholds.json` passed**, and in the first run all 19 cases passed, including the three prompt-injection cases and 100% department coverage. The full live report is not committed (it was produced inside the Railway container); re-run the command to reproduce it. Because routing rules guarantee department coverage regardless of what the model says, that metric is partly deterministic. The dataset is small and synthetic, so treat the numbers as directional.
 
 ---
 
@@ -301,4 +301,4 @@ The UI design language (paper / ink / red palette, serif display type, square co
 - Automated tests run on SQLite for speed; the deployed app runs on PostgreSQL (Railway). `TEST_DATABASE_URL` runs the suite on PostgreSQL.
 - Notifications are delivered by polling (about 10 seconds), not push.
 - Routing rules match keywords in the field name only; they do not understand synonyms. The injection screen is pattern-based, so a novel phrasing can slip past it (it is a flag for humans, not a wall; nothing is ever auto-approved).
-- The evaluation dataset is small and synthetic, and the committed reports use the offline provider; live model quality needs a `--provider openai` run.
+- The evaluation dataset is small and synthetic (19 cases); the committed reports use the offline provider, and the live run's report was not saved to the repository.
