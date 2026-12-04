@@ -91,6 +91,15 @@ Errors use `{"error": {"code", "message", "details"}}`. A failed AI run is still
 
 Session auth uses CSRF: send `X-CSRFToken` (from the `csrftoken` cookie, set by `GET auth/csrf`) on unsafe requests.
 
+## Security summary
+- **Isolation and permissions:** every tenant query is org-scoped (cross-org objects return 404); permissions are checked on the server and deny by default; approval has a single locked code path; roles cannot grant permissions the grantor lacks.
+- **Authentication:** session cookies (`Secure`, `HttpOnly`, `SameSite=Lax`), CSRF enforced, session rotated on login, generic login errors.
+- **Brute-force protection:** database-backed lockout per email (5 failures / 15 min) plus per-IP when the proxy chain is trusted. It does not trust `X-Forwarded-For` by default, so spoofing the header cannot bypass it. Covered by tests.
+- **Hardening:** Django admin and API docs are not mounted in production; exact `ALLOWED_HOSTS`; HSTS; the frontend sends CSP (`frame-ancestors 'none'`, restricted sources), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
+- **Secrets:** environment variables only; the app refuses to start in production with the default `SECRET_KEY`.
+- **Dependencies:** `npm audit` and `pip-audit` reported no known vulnerabilities when last run.
+- **Not built (would do before an enterprise release):** MFA, password reset, session idle timeout, nonce-based CSP (the current CSP allows inline scripts for Next.js hydration), tenant-consent invitations for adding existing users, PDF page/time limits, centralised audit-log export, and an external penetration test.
+
 ## Known limitations
 - Comparisons run synchronously inside the request (timeout `AI_TIMEOUT_SECONDS`); move `execute()` to a worker for production.
 - Comparisons are between two chosen versions; a later version is not diffed against the *approved* state.

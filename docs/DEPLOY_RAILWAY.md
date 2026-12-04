@@ -45,7 +45,22 @@ Generate a secret key locally:
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
-`ALLOWED_HOSTS` is extended automatically for `*.railway.app` and Railway's health checker. Add your own domain in `ALLOWED_HOSTS` only if you attach a custom one.
+**Allowed hosts are exact, not wildcards.** The backend automatically accepts Railway's health checker (`healthcheck.railway.app`) and this service's own `RAILWAY_PUBLIC_DOMAIN` / `RAILWAY_PRIVATE_DOMAIN`. As a fail-safe, also set it explicitly:
+```
+ALLOWED_HOSTS = <your-backend-domain>.up.railway.app
+```
+(plus any custom domain you attach). A request for any other host name is rejected with 400.
+
+### Security settings (all optional; defaults are the secure choice)
+| Variable | Default | Meaning |
+|---|---|---|
+| `ENABLE_ADMIN` | `false` (true when `DEBUG`) | Mounts the Django admin at `/admin/`. Leave off in production. |
+| `ENABLE_API_DOCS` | `false` (true when `DEBUG`) | Exposes `/api/v1/docs` and `/api/v1/schema`. Turn on temporarily if a reviewer wants the Swagger UI. |
+| `LOGIN_MAX_FAILURES_PER_EMAIL` | `5` | Failed sign-ins before that account is locked. |
+| `LOGIN_LOCKOUT_SECONDS` | `900` | Lockout window (15 minutes). |
+| `LOGIN_MAX_FAILURES_PER_IP` | `30` | Per-IP failures (only used when the client IP is trustworthy, see below). |
+| `TRUSTED_PROXY_COUNT` | `0` | Number of trusted proxies in front of Django. `0` ignores `X-Forwarded-For` (it is client-controlled). The per-account lockout works regardless. Only raise it after verifying your proxy chain. |
+| `HSTS_SECONDS` | `31536000` behind a proxy | `Strict-Transport-Security` max-age. Set `0` to disable. |
 
 On every start the container runs: `migrate` → `seed_rbac` → (`bootstrap_demo` if `BOOTSTRAP_DEMO=true`) → `gunicorn`. `bootstrap_demo` is idempotent and **never deletes data**, so redeploys are safe.
 
@@ -82,7 +97,9 @@ Demo accounts (created by `bootstrap_demo`): `designer@alpha.test`, `reviewer@al
 | Symptom | Cause / fix |
 |---|---|
 | Docker build fails with `"/sample_data": not found` (or `backend/...` not found) | The backend service's **Root Directory** is not `backend`. Set it to `backend` (Settings → Source → Root Directory) and redeploy. The `Dockerfile` assumes the build context is the `backend/` folder. |
-| Health check fails, logs show `DisallowedHost` | `RAILWAY_ENVIRONMENT` is set by Railway so this is handled; if you use a custom domain add it to `ALLOWED_HOSTS`. |
+| Health check or every request fails with 400 / `DisallowedHost` | Hosts are exact. Set `ALLOWED_HOSTS` to the backend's domain (and any custom domain). |
+| Someone is locked out of sign-in | Expected after 5 failures: wait 15 minutes (`LOGIN_LOCKOUT_SECONDS`), or delete their row in the `accounts_loginattempt` table. |
+| `/admin/` or `/api/v1/docs` returns 404 | Intentional in production. Set `ENABLE_ADMIN` / `ENABLE_API_DOCS` to `true` only if you need them. |
 | Login works but other actions return **403 CSRF** | `CSRF_TRUSTED_ORIGINS` must be exactly `https://<frontend-domain>` (scheme included, no trailing slash). |
 | Frontend `/api/...` returns 500/502 | `BACKEND_URL` was empty or wrong at **build** time. Fix it and redeploy the frontend. |
 | Container exits with `Set a real SECRET_KEY` | `BEHIND_PROXY=true` and no `SECRET_KEY` set. Add it. |
