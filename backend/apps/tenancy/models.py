@@ -27,6 +27,10 @@ class OrganisationSettings(models.Model):
     # IANA timezone name. Drives the "day" boundary of the daily AI limit and how times are shown in the app.
     timezone = models.CharField(max_length=64, default="Asia/Kolkata")
 
+    # Department routing: keyword rules guarantee the right departments are alerted, on top of what the AI suggests.
+    use_routing_rules = models.BooleanField(default=True)
+    routing_defaults_seeded = models.BooleanField(default=False)  # default rules are created once, never re-created
+
     daily_ai_limit = models.PositiveIntegerField(default=50)
     max_upload_kb = models.PositiveIntegerField(default=512)
     ai_model = models.CharField(max_length=100, blank=True)  # blank = use env default
@@ -41,3 +45,16 @@ class Department(TenantModel):
 
     def __str__(self):
         return f"{self.org_id}:{self.key}"
+
+
+class RoutingRule(TenantModel):
+    """'A change whose field name contains <keyword> always concerns <department>'. Matched on the field label only."""
+
+    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name="routing_rules")
+    keyword = models.CharField(max_length=50)  # lowercase letters, digits, spaces, hyphens
+    action_template = models.CharField(max_length=300, blank=True)  # may use {field}; blank = a standard sentence
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["org", "department", "keyword"], name="uniq_routing_rule")]
+        ordering = ["department__key", "keyword"]

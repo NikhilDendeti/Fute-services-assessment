@@ -94,10 +94,16 @@ class Change(TenantModel):
 
 
 class ChangeImpact(TenantModel):
+    class Source(models.TextChoices):
+        AI = "ai"
+        RULE = "rule"  # added by an organisation routing rule
+        BOTH = "both"  # suggested by the AI and confirmed by a rule
+
     change = models.ForeignKey(Change, on_delete=models.CASCADE, related_name="impacts")
     department = models.ForeignKey("tenancy.Department", on_delete=models.PROTECT, related_name="+")
     suggested_action = models.CharField(max_length=500)
     is_inferred = models.BooleanField(default=False)
+    source = models.CharField(max_length=4, choices=Source.choices, default=Source.AI)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["change", "department"], name="uniq_impact_change_dept")]
