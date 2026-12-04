@@ -15,9 +15,7 @@ services:
       retries: 10
 
   backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
+    build: ./backend
     env_file: ./backend/.env
     environment:
       DATABASE_URL: postgres://changedesk:changedesk@db:5432/changedesk

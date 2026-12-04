@@ -5,11 +5,10 @@ from rest_framework.test import APIClient
 
 from apps.core.onboarding import onboard_org
 from apps.rbac.models import Membership
-from tests.conftest import API, PASSWORD, ROOT, client_for
+from tests.conftest import API, PASSWORD, client_for
 
 
 def _admin(world):
-    org_file = Path(ROOT / "config" / "orgs" / "alpha.yaml")
     from django.contrib.auth import get_user_model
     from apps.rbac.models import Role
     from apps.tenancy.models import Organisation

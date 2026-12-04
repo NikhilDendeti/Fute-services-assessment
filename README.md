@@ -58,7 +58,7 @@ Design: the UI follows the FUTÉ brand language (paper `#f1eee8`, ink `#151513`,
 
 Frontend pages: `/` (public landing page with an in-browser interactive demo using the sample briefs; the main button becomes "Open dashboard" when signed in), `/login`, `/dashboard` (role-aware home), `/projects`, `/projects/[id]` (versions, upload, AI comparison + retry, current state), `/review` (pending/rejected, approve/reject with comment), `/changes/[id]` (detail + decision history), `/feed` (approved changes), `/alerts`, `/admin` (settings, members, roles, audit log). Navigation items follow the user's permissions, but the server enforces everything.
 
-API docs: `http://localhost:8000/api/v1/docs`. Test accounts (from `config/orgs/*.yaml`): `designer@alpha.test`, `reviewer@alpha.test`, `marketing@alpha.test`, `reviewer@beta.test`, plus `orgadmin@alpha.test` (extra, for the admin screens). Passwords are never stored in the repo.
+API docs: `http://localhost:8000/api/v1/docs`. Test accounts (from `backend/seed/orgs/*.yaml`): `designer@alpha.test`, `reviewer@alpha.test`, `marketing@alpha.test`, `reviewer@beta.test`, plus `orgadmin@alpha.test` (extra, for the admin screens). Passwords are never stored in the repo.
 
 PostgreSQL: set `DATABASE_URL=postgres://changedesk:changedesk@localhost:5432/changedesk` (see `docker-compose.yml`). SQLite is only the zero-setup fallback.
 
@@ -75,7 +75,7 @@ cd backend
 ## Onboarding an organisation (no code change)
 
 ```powershell
-.\.venv\Scripts\python.exe manage.py onboard_org ..\config\orgs\beta.yaml
+.\.venv\Scripts\python.exe manage.py onboard_org seed\orgs\beta.yaml
 ```
 Idempotent. Orgs are rows + settings; 100 orgs = 100 rows, same codebase.
 

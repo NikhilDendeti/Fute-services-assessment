@@ -6,7 +6,7 @@ from apps.changes.ai.client import FakeAIClient
 from apps.changes.ai.schema import AIChange, AIImpact
 from apps.changes.models import AIRun, Change
 from apps.projects.services.parsing import extract_facts
-from tests.conftest import API, upload
+from tests.conftest import API, SEED, upload
 
 
 def _compare(world, versions=None):
@@ -19,7 +19,7 @@ def _compare(world, versions=None):
 
 
 def test_fact_extraction_from_sample_document():
-    text = open("../sample_data/alpha_project_a_v1.txt", encoding="utf-8").read()
+    text = (SEED / "sample_data" / "alpha_project_a_v1.txt").read_text(encoding="utf-8")
     facts = {k: v for k, _, v in extract_facts(text)}
     assert facts["entrance_facade"] == "limestone"
     assert facts["clubhouse_area"] == "1,200 sqm"

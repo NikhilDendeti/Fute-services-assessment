@@ -13,7 +13,7 @@ from apps.projects.models import Project
 from apps.projects.services.versions import create_version
 from apps.rbac.seed import seed_rbac
 
-ROOT = Path(settings.BASE_DIR).parent
+SEED = Path(settings.BASE_DIR) / "seed"
 
 
 class Command(BaseCommand):
@@ -29,11 +29,11 @@ class Command(BaseCommand):
         seed_rbac()
         password = opts["password"] or secrets.token_urlsafe(10)
         creds = {}
-        for org_file in sorted((ROOT / "config" / "orgs").glob("*.yaml")):
+        for org_file in sorted((SEED / "orgs").glob("*.yaml")):
             _, new = onboard_org(org_file, password)
             creds.update(new)
 
-        beta_file = ROOT / "sample_data" / "beta_project_b_v1.txt"
+        beta_file = SEED / "sample_data" / "beta_project_b_v1.txt"
         if beta_file.exists():
             User = get_user_model()
             project = Project.objects.get(org__slug="beta", code="B")

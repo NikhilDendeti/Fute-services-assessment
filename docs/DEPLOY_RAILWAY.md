@@ -23,8 +23,8 @@ Service **Settings**:
 | Setting | Value |
 |---|---|
 | Name | `backend` (the variable references below use this name) |
-| Root Directory | `/` (repo root; **do not** set it to `backend/`, the image needs `config/` and `sample_data/`) |
-| Config as code | automatic: the repo-root `railway.json` selects `backend/Dockerfile` and the health check |
+| Root Directory | `backend` (**required**: the Docker build context is the `backend/` folder; it contains everything the image needs, including `seed/`) |
+| Config as code | automatic: `backend/railway.json` selects the `Dockerfile` and the health check |
 | Networking | **Generate Domain** (public) |
 
 **Variables** (use the "Add Reference" picker for the `${{...}}` ones):
@@ -72,7 +72,7 @@ Because `backend` references `frontend`'s domain (CSRF origins) and `frontend` r
 ## 4. Verify
 1. `https://<frontend-domain>/` shows the landing page; **Try the demo** works without sign-in.
 2. Sign in as `designer@alpha.test` with `DEMO_PASSWORD`.
-3. Upload `sample_data/alpha_project_a_v1.txt` and `..._v2.txt`, run the comparison (real OpenAI if configured), then sign in as `reviewer@alpha.test` and approve a change.
+3. Upload `backend/seed/sample_data/alpha_project_a_v1.txt` and `..._v2.txt`, run the comparison (real OpenAI if configured), then sign in as `reviewer@alpha.test` and approve a change.
 4. As `reviewer@beta.test`, open an Alpha project URL → "Project not found".
 5. Backend logs (Railway → backend → Deployments → View logs) should show 200s for `/api/v1/...`.
 
@@ -81,6 +81,7 @@ Demo accounts (created by `bootstrap_demo`): `designer@alpha.test`, `reviewer@al
 ## 5. Troubleshooting
 | Symptom | Cause / fix |
 |---|---|
+| Docker build fails with `"/sample_data": not found` (or `backend/...` not found) | The backend service's **Root Directory** is not `backend`. Set it to `backend` (Settings → Source → Root Directory) and redeploy. The `Dockerfile` assumes the build context is the `backend/` folder. |
 | Health check fails, logs show `DisallowedHost` | `RAILWAY_ENVIRONMENT` is set by Railway so this is handled; if you use a custom domain add it to `ALLOWED_HOSTS`. |
 | Login works but other actions return **403 CSRF** | `CSRF_TRUSTED_ORIGINS` must be exactly `https://<frontend-domain>` (scheme included, no trailing slash). |
 | Frontend `/api/...` returns 500/502 | `BACKEND_URL` was empty or wrong at **build** time. Fix it and redeploy the frontend. |

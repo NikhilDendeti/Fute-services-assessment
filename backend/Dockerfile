@@ -1,16 +1,13 @@
-# Build context is the REPOSITORY ROOT (see railway.json and docker-compose.yml) so that
-# config/orgs and sample_data/ can be copied into the image next to the app.
+# Self-contained: the build context is this folder (backend/). On Railway set the service's
+# Root Directory to `backend`. Seed data (seed/orgs, seed/sample_data) lives inside the app.
 FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-COPY backend/requirements.txt .
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY backend/ .
-# manage.py commands resolve these relative to the app's parent directory ("/")
-COPY config /config
-COPY sample_data /sample_data
+COPY . .
 
 RUN SECRET_KEY=build-only python manage.py collectstatic --noinput
 

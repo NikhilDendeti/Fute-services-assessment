@@ -8,7 +8,7 @@ from apps.core.onboarding import onboard_org
 from apps.projects.models import Project
 from apps.rbac.seed import seed_rbac
 
-ROOT = Path(__file__).resolve().parents[2]
+SEED = Path(__file__).resolve().parents[1] / "seed"
 PASSWORD = "test-pass-12345"
 API = "/api/v1"
 
@@ -20,7 +20,7 @@ def client_for(email):
 
 
 def upload(client, project_id, filename):
-    path = ROOT / "sample_data" / filename
+    path = SEED / "sample_data" / filename
     f = SimpleUploadedFile(filename, path.read_bytes(), content_type="text/plain")
     return client.post(f"{API}/projects/{project_id}/versions", {"file": f}, format="multipart")
 
@@ -29,7 +29,7 @@ def upload(client, project_id, filename):
 def world(db):
     """Seeds RBAC and onboards alpha + beta from the real YAML files (same path as production onboarding)."""
     seed_rbac()
-    for org_file in sorted((ROOT / "config" / "orgs").glob("*.yaml")):
+    for org_file in sorted((SEED / "orgs").glob("*.yaml")):
         onboard_org(org_file, PASSWORD)
     return {
         "alpha_project": Project.objects.get(org__slug="alpha", code="A"),
