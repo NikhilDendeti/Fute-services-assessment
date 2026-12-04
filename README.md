@@ -64,7 +64,7 @@ The public landing page (`/`) also has an in-browser interactive demo that needs
 | Invalid files, missing data, AI timeouts handled; pending state preserved; retry | Clear 422 errors; failed comparison keeps versions, writes **no partial changes**; `POST /comparisons/{id}/retry` |
 | Credentials in environment variables | `django-environ`; nothing secret in the repo; refuses to start in production with the default key |
 | Config for name, branding, approval settings | `OrganisationSettings` (display name, colour, comment-required, self-approval ban, required approvals, limits, timezone) |
-| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (57 tests in total) |
+| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (65 tests in total) |
 | Cloud deployment | Railway (frontend + backend + PostgreSQL): [`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md) |
 | README: setup, env var names, architecture sketch, schema, tests, limitations, AI usage and cost | This file |
 
@@ -87,7 +87,7 @@ The browser only talks to the Next.js origin, so the session and CSRF cookies ar
 | `rbac` | `Permission`, `Role`, `RolePermission`, `Membership` (user ↔ org ↔ role ↔ department) |
 | `projects` | `Project`, immutable `DocumentVersion`, `VersionFact`, file parsing, current state |
 | `changes` | `Comparison`, `AIRun`, `Change`, `ChangeImpact`, `Decision`; AI client, validators, compare and review services |
-| `alerts` | Per-recipient in-app `Alert` |
+| `alerts` | Per-recipient in-app `Alert`; subscribes to the `changes` domain signals (`receivers.py`, `notify.py`) |
 | `audit` | Append-only `AuditLog` |
 
 ### Data model
@@ -160,6 +160,7 @@ All alerts are in-app, per recipient, and always within one organisation.
 | A change is finally approved or rejected | The person who ran the comparison, with the reviewer's comment (no duplicate if they already get a department alert) |
 | A change is approved | Every member of each affected department |
 
+- **Implementation (event-driven, decoupled):** the `changes` services publish explicit domain signals, `comparison_completed` and `change_finalised` (`apps/changes/signals.py`). The `alerts` app subscribes in `apps/alerts/receivers.py` and builds the alerts (`apps/alerts/notify.py`). `changes` never imports `alerts`, so another channel (email, Slack, webhook) is just one more receiver. Signals are sent synchronously with `.send()` inside the action's transaction, so a failing subscriber rolls the action back. They are published by the service layer, not by model `post_save`, so receivers get the business context (who decided, their comment, whether the outcome is final).
 - **Delivery:** each alert is written in the **same database transaction** as the action that causes it, so it is never missing and never orphaned. Browsers poll every 10 seconds while the tab is visible and refresh immediately when it regains focus; the dashboard, alerts page and review queue refresh their data when the bell sees something new. Verified with two simultaneous sessions: alerts appeared within 3–4 seconds with no page reload.
 - **Time:** all timestamps are stored in **UTC**. Each organisation has a timezone (default **Asia/Kolkata**, shown as "IST", editable in Admin → Settings); every time in the app is displayed in it, and the daily AI limit resets at that timezone's midnight.
 
@@ -214,7 +215,7 @@ Full list with defaults: [`backend/.env.example`](backend/.env.example) and [`do
 cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
-**57 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications`, `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
+**65 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications` (who is told what), `test_signals` (decoupling, event payloads, atomic rollback), `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
 
 ### Onboard an organisation (no code change)
 ```powershell
