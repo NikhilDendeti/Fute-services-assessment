@@ -257,6 +257,14 @@ export default function ProjectDetailPage() {
             </p>
           )}
 
+          {lastResult?.status === "succeeded" && lastResult.has_warnings && (
+            <p role="alert" className="mb-4 border-l-4 border-amber-600 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              <strong className="font-semibold">Flagged by safety checks.</strong> A brief contained text that looks like
+              instructions to the AI, or the AI returned something the briefs do not support. Check each change carefully
+              before approving.
+            </p>
+          )}
+
           {lastResult?.status === "succeeded" && (
             <div className="mb-4 flex flex-wrap items-center gap-3 border-l-4 border-green-700 bg-green-50 px-3 py-2 text-sm text-green-900">
               <span>
@@ -279,6 +287,11 @@ export default function ProjectDetailPage() {
                       v{c.from_version_number} → v{c.to_version_number}
                     </span>
                     <StatusBadge status={c.status} />
+                    {c.has_warnings && (
+                      <Badge tone="amber" title="Safety checks flagged this comparison. Read each change carefully.">
+                        flagged
+                      </Badge>
+                    )}
                     <span className="text-xs text-smoke">
                       {c.change_count} change{c.change_count === 1 ? "" : "s"} · attempt {c.attempt_count} · {fmtDate(c.created_at)}
                     </span>

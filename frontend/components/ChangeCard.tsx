@@ -8,6 +8,12 @@ import type { Change } from "@/lib/types";
 import { useToast } from "./Toast";
 import { Badge, Button, ErrorBox, Spinner, StatusBadge, fmtDate } from "./ui";
 
+const SOURCE_MARK = {
+  ai: { label: "AI", tone: "gray", title: "Suggested by the AI." },
+  rule: { label: "Rule", tone: "blue", title: "Added by one of your organisation's routing rules: this department always acts on changes like this." },
+  both: { label: "AI + rule", tone: "green", title: "Suggested by the AI and confirmed by a routing rule." },
+} as const;
+
 const REJECT_REASONS = ["Not final yet", "Source unclear", "Needs design confirmation", "Incorrect change"];
 
 function Quote({ title, text }: { title: string; text: string }) {
@@ -110,6 +116,9 @@ export function ChangeCard({ change, onDecided, linkToDetail = true }: { change:
                   <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em]">{i.department_name}</span>
                   <span className="flex-1">{i.suggested_action}</span>
                   {i.is_inferred && <Badge tone="amber">inferred</Badge>}
+                  <Badge tone={SOURCE_MARK[i.source ?? "ai"].tone} title={SOURCE_MARK[i.source ?? "ai"].title}>
+                    {SOURCE_MARK[i.source ?? "ai"].label}
+                  </Badge>
                 </li>
               ))}
             </ul>

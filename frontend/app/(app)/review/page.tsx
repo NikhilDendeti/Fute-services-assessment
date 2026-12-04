@@ -6,7 +6,7 @@ import { Suspense, useState } from "react";
 import { ChangeCard } from "@/components/ChangeCard";
 import { Empty, ErrorBox, Loading, NoAccess, PageHeader, Tabs } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import type { Change, Paginated } from "@/lib/types";
+import type { Change, Comparison, Paginated } from "@/lib/types";
 import { useOnNewAlerts } from "@/lib/useAlertEvents";
 import { useFetch } from "@/lib/useFetch";
 
@@ -26,6 +26,8 @@ function ReviewQueue() {
   const rejected = useFetch<Paginated<Change>>(allowed ? q("rejected") : null);
   const active = status === "pending" ? pending : rejected;
   const filtered = params.get("project") || params.get("comparison");
+  const comparisonId = params.get("comparison");
+  const comparison = useFetch<Comparison>(allowed && comparisonId && can("comparison.view") ? `/comparisons/${comparisonId}` : null);
 
   function reloadBoth() {
     pending.reload();
@@ -62,6 +64,13 @@ function ReviewQueue() {
         onChange={setStatus}
       />
       <ErrorBox message={active.error?.message} />
+      {comparison.data?.has_warnings && (
+        <p role="alert" className="mb-5 border-l-4 border-amber-600 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <strong className="font-semibold">Flagged by safety checks.</strong> A brief in this comparison contained text
+          that looks like instructions to the AI, or the AI returned something the briefs do not support. Unsupported
+          changes were removed, but read every remaining change carefully.
+        </p>
+      )}
       {active.loading && !active.data ? (
         <Loading />
       ) : active.data && active.data.results.length === 0 ? (
