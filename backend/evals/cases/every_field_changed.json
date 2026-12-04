@@ -32,7 +32,6 @@
       "old": "1 per flat",
       "new": "2 per flat",
       "departments": [
-        "design",
         "sales"
       ]
     }

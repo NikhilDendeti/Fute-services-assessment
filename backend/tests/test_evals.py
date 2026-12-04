@@ -74,3 +74,11 @@ def test_pipeline_matches_what_production_validation_does():
     assert [d.field_key for d in drafts] == ["entrance_facade"]
     res = FakeAIClient()  # sanity: run_pipeline is importable and pure (no DB access needed here)
     assert callable(run_pipeline) and res.calls == 0
+
+
+def test_with_routing_rules_every_gate_passes_offline(tmp_path):
+    call_command("run_evals", "--provider", "fake", "--rules", "--report-dir", str(tmp_path), "--name", "ok")  # exit 0
+    import json
+
+    report = json.loads((tmp_path / "ok.json").read_text(encoding="utf-8"))
+    assert report["failures"] == [] and report["summary"]["department_coverage"] == 1.0
