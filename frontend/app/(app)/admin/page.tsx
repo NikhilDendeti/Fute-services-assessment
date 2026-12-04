@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Loading, Notice, PageHeader, Tabs, fmtDate, inputClass } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { AuditEntry, Department, Member, OrgSettings, Paginated, Role } from "@/lib/types";
+import type { AuditEntry, Department, Member, OrgSettings, Paginated, Role, RoutingPreview, RoutingRule } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
 
 function SettingsTab() {
@@ -77,12 +77,164 @@ function SettingsTab() {
             <input type="checkbox" checked={s.ban_self_approval} onChange={(e) => set("ban_self_approval", e.target.checked)} />
             Reviewers cannot approve comparisons they requested
           </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={s.use_routing_rules} onChange={(e) => set("use_routing_rules", e.target.checked)} />
+            Use routing rules to alert departments (Routing tab)
+          </label>
         </div>
         <div className="sm:col-span-2">
           <Button type="submit">Save settings</Button>
         </div>
       </form>
     </Card>
+  );
+}
+
+function RoutingTab() {
+  const rules = useFetch<Paginated<RoutingRule>>("/org/routing-rules?page_size=200");
+  const depts = useFetch<Paginated<Department>>("/org/departments");
+  const [form, setForm] = useState({ department: "", keyword: "", action_template: "" });
+  const [err, setErr] = useState<string | null>(null);
+  const [field, setField] = useState("");
+  const [preview, setPreview] = useState<RoutingPreview | null>(null);
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    try {
+      await api.post("/org/routing-rules", form);
+      setForm({ ...form, keyword: "", action_template: "" });
+      rules.reload();
+    } catch (x) {
+      setErr(errorText(x));
+    }
+  }
+
+  async function remove(r: RoutingRule) {
+    setErr(null);
+    try {
+      await api.del(`/org/routing-rules/${r.id}`);
+      rules.reload();
+    } catch (x) {
+      setErr(errorText(x));
+    }
+  }
+
+  async function toggle(r: RoutingRule) {
+    setErr(null);
+    try {
+      await api.patch(`/org/routing-rules/${r.id}`, { is_active: !r.is_active });
+      rules.reload();
+    } catch (x) {
+      setErr(errorText(x));
+    }
+  }
+
+  async function test(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    try {
+      setPreview(await api.post<RoutingPreview>("/org/routing-preview", { field }));
+    } catch (x) {
+      setPreview(null);
+      setErr(errorText(x));
+    }
+  }
+
+  const byDept = new Map<string, RoutingRule[]>();
+  for (const r of rules.data?.results ?? []) byDept.set(r.department_name, [...(byDept.get(r.department_name) ?? []), r]);
+
+  return (
+    <div className="space-y-4">
+      <ErrorBox message={err ?? rules.error?.message} />
+      <Card>
+        <h2 className="mb-1 font-semibold">Routing rules</h2>
+        <p className="mb-3 text-sm text-smoke">
+          When a change&rsquo;s field name contains a keyword, that department is always alerted when the change is approved,
+          even if the AI did not suggest it.
+        </p>
+        {!rules.data ? (
+          <Loading />
+        ) : byDept.size === 0 ? (
+          <Empty>No rules yet. Add one below.</Empty>
+        ) : (
+          <div className="space-y-3">
+            {[...byDept.entries()].map(([name, list]) => (
+              <div key={name}>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-smoke">{name}</p>
+                <ul className="flex flex-wrap gap-2">
+                  {list.map((r) => (
+                    <li key={r.id} className={`flex items-center gap-2 border px-2 py-1 text-sm ${r.is_active ? "border-sand" : "border-sand opacity-50"}`}>
+                      <code title={r.action_template || "Standard action text"}>{r.keyword}</code>
+                      <button type="button" className="text-xs text-brand hover:underline" onClick={() => toggle(r)} aria-label={`${r.is_active ? "Pause" : "Resume"} rule ${r.keyword}`}>
+                        {r.is_active ? "pause" : "resume"}
+                      </button>
+                      <button type="button" className="text-xs text-fute hover:underline" onClick={() => remove(r)} aria-label={`Delete rule ${r.keyword}`}>
+                        delete
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+      <Card>
+        <h2 className="mb-2 font-semibold">Add a rule</h2>
+        <form onSubmit={add} className="grid gap-3 sm:grid-cols-2">
+          <Field label="Department">
+            <select required className={inputClass} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })}>
+              <option value="">Select…</option>
+              {depts.data?.results.map((d) => (
+                <option key={d.id} value={d.key}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Keyword" hint="Matches whole words and word starts in the field name, e.g. “area” matches “Clubhouse area”.">
+            <input required minLength={2} maxLength={50} pattern="[a-zA-Z0-9][a-zA-Z0-9 \-]+" className={inputClass} value={form.keyword} onChange={(e) => setForm({ ...form, keyword: e.target.value })} />
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label="Action text (optional)" hint="You can use {field} and {department}. Leave blank for a standard sentence.">
+              <input maxLength={300} className={inputClass} value={form.action_template} onChange={(e) => setForm({ ...form, action_template: e.target.value })} />
+            </Field>
+          </div>
+          <div>
+            <Button type="submit">Add rule</Button>
+          </div>
+        </form>
+      </Card>
+      <Card>
+        <h2 className="mb-2 font-semibold">Test a field name</h2>
+        <form onSubmit={test} className="flex flex-wrap items-end gap-3">
+          <div className="min-w-60 flex-1">
+            <Field label="Field name">
+              <input required maxLength={150} placeholder="e.g. Clubhouse area" className={inputClass} value={field} onChange={(e) => setField(e.target.value)} />
+            </Field>
+          </div>
+          <Button type="submit" variant="secondary">
+            Test
+          </Button>
+        </form>
+        <div aria-live="polite" className="mt-3 text-sm">
+          {preview &&
+            (preview.matches.length === 0 ? (
+              <p className="text-smoke">No rule matches “{preview.field}”. Only the AI&rsquo;s suggestions would apply.</p>
+            ) : (
+              <ul className="space-y-1">
+                {preview.matches.map((m) => (
+                  <li key={m.department}>
+                    <strong>{m.department_name}</strong> would be added because of: {m.keywords.map((k) => `“${k}”`).join(", ")}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          {preview && !preview.routing_enabled && <p className="mt-2 text-amber-900">Routing rules are switched off in Settings, so none of this applies right now.</p>}
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -323,6 +475,7 @@ export default function AdminPage() {
     { id: "settings", label: "Settings", show: can("org.manage") },
     { id: "members", label: "Members", show: can("member.manage") },
     { id: "roles", label: "Roles", show: can("role.manage") },
+    { id: "routing", label: "Routing", show: can("department.manage") },
     { id: "audit", label: "Audit log", show: can("audit.view") },
   ].filter((t) => t.show);
   const [tab, setTab] = useState<string | null>(null);
@@ -330,11 +483,12 @@ export default function AdminPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Administration" title="Organisation" subtitle="Settings, members, roles and the audit trail." />
+      <PageHeader eyebrow="Administration" title="Organisation" subtitle="Settings, members, roles, routing and the audit trail." />
       <Tabs tabs={tabs.map(({ id, label }) => ({ id, label }))} active={active ?? ""} onChange={setTab} />
       {active === "settings" && <SettingsTab />}
       {active === "members" && <MembersTab />}
       {active === "roles" && <RolesTab />}
+      {active === "routing" && <RoutingTab />}
       {active === "audit" && <AuditTab />}
       {!active && <Empty>You do not have access to any admin tools.</Empty>}
     </>

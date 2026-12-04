@@ -60,11 +60,18 @@ export type Comparison = {
   error_message: string;
   attempt_count: number;
   change_count: number;
+  has_warnings: boolean;
   created_at: string;
   completed_at: string | null;
 };
 
-export type Impact = { department: string; department_name: string; suggested_action: string; is_inferred: boolean };
+export type Impact = {
+  department: string;
+  department_name: string;
+  suggested_action: string;
+  is_inferred: boolean;
+  source: "ai" | "rule" | "both";
+};
 
 export type Decision = { id: string; decision: "approve" | "reject"; comment: string; decided_by: string | null; created_at: string };
 
@@ -114,6 +121,7 @@ export type OrgSettings = {
   require_review_comment: boolean;
   ban_self_approval: boolean;
   required_approvals: number;
+  use_routing_rules: boolean;
   daily_ai_limit: number;
   max_upload_kb: number;
   ai_model: string;
@@ -126,6 +134,21 @@ export type Member = {
   role: string;
   department: string | null;
   is_active: boolean;
+};
+
+export type RoutingRule = {
+  id: string;
+  department: string;
+  department_name: string;
+  keyword: string;
+  action_template: string;
+  is_active: boolean;
+};
+
+export type RoutingPreview = {
+  field: string;
+  routing_enabled: boolean;
+  matches: { department: string; department_name: string; keywords: string[] }[];
 };
 
 export type Role = { id: string; key: string; name: string; is_system: boolean; permissions: string[] };
