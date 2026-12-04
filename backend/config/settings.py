@@ -13,10 +13,27 @@ env = environ.Env(
 )
 environ.Env.read_env(BASE_DIR / ".env", encoding="utf-8-sig")  # tolerate the BOM Windows editors add
 
-SECRET_KEY = env("SECRET_KEY", default="dev-insecure-change-me")
+_DEV_SECRET = "dev-insecure-change-me"
+SECRET_KEY = env("SECRET_KEY", default=_DEV_SECRET)
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+# --- Deployment behind a TLS-terminating proxy (Railway, etc.) ---
+BEHIND_PROXY = env.bool("BEHIND_PROXY", default=False)
+if BEHIND_PROXY:
+    # Railway terminates TLS and forwards the original scheme, so Django must trust it.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    if not DEBUG and SECRET_KEY == _DEV_SECRET:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured("Set a real SECRET_KEY environment variable for deployment.")
+if env("RAILWAY_ENVIRONMENT", default=""):
+    # Railway's public domains and its health checker (healthcheck.railway.app) must be accepted.
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, ".railway.app", ".up.railway.app"]
+    _public = env("RAILWAY_PUBLIC_DOMAIN", default="")
+    if _public:
+        ALLOWED_HOSTS.append(_public)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
