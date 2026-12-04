@@ -15,7 +15,8 @@ class OrgSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrganisationSettings
         fields = ["display_name", "primary_color", "logo_url", "timezone", "require_review_comment",
-                  "ban_self_approval", "required_approvals", "daily_ai_limit", "max_upload_kb", "ai_model"]
+                  "ban_self_approval", "required_approvals", "use_routing_rules", "daily_ai_limit", "max_upload_kb",
+                  "ai_model"]
 
     def validate_timezone(self, value):
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
