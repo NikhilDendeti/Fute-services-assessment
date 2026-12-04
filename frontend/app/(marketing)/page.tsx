@@ -6,7 +6,12 @@ import { Reveal } from "@/components/landing/Reveal";
 import { CtaBand, Faq, LandingFooter, ProblemStrip, RolesGrid, Steps, TenantsSection, TrustGrid } from "@/components/landing/Sections";
 import { StickyCta } from "@/components/landing/StickyCta";
 
+/**
+ * Briefline landing page.
+ * Submission for the FUTÉ Project Change Desk practical assessment by Nikhil Dendeti.
+ */
 export const metadata: Metadata = {
+  authors: [{ name: "Nikhil Dendeti" }],
   title: { absolute: "Briefline — one approved brief, every team aligned" },
   description:
     "Upload a revised project brief. AI finds exactly what changed, with evidence. A reviewer approves, and design, marketing and sales see what it means for them.",
