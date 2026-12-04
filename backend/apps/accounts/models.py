@@ -43,3 +43,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.email
+
+
+class LoginAttempt(models.Model):
+    """Failed-login counter per key ("email:<sha256>" or "ip:<addr>") inside a sliding lockout window."""
+
+    key = models.CharField(max_length=80, unique=True)
+    failures = models.PositiveIntegerField(default=0)
+    window_started = models.DateTimeField(db_index=True)

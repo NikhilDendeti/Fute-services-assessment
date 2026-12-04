@@ -22,7 +22,9 @@ def record(*, org, actor, action, entity=None, metadata=None, request=None):
     """Append an audit row. `entity` is any model instance with a pk."""
     ip = None
     if request is not None:
-        ip = request.META.get("REMOTE_ADDR")
+        from apps.core.net import client_ip
+
+        ip = client_ip(request) or None
     return AuditLog.objects.create(
         org=org,
         actor=actor if getattr(actor, "pk", None) else None,

@@ -6,6 +6,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import ratelimit
 from apps.api.errors import ServiceError
 from apps.audit.models import record
 from apps.rbac.models import Membership
@@ -52,17 +53,19 @@ def me_payload(request):
 class LoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_scope = "login"
 
     def post(self, request):
         ser = LoginSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        user = authenticate(request._request, username=ser.validated_data["email"].lower(),
-                            password=ser.validated_data["password"])
+        email = ser.validated_data["email"].lower()
+        ratelimit.ensure_allowed(request, email)  # 429 while locked out (checked even for correct passwords)
+        user = authenticate(request._request, username=email, password=ser.validated_data["password"])
         if user is None or not user.is_active:
+            ratelimit.record_failure(request, email)
             record(org=None, actor=None, action="auth.login_failed",
-                   metadata={"email": ser.validated_data["email"]}, request=request)
+                   metadata={"email": email}, request=request)
             raise ServiceError("invalid_credentials", "Invalid email or password.", 401)
+        ratelimit.clear(email)
         login(request._request, user)
         request.user = user
         record(org=None, actor=user, action="auth.login", request=request)
