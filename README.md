@@ -18,15 +18,13 @@ Design uploads a revised project brief → **AI** finds exactly what changed, wi
 
 ## Test accounts
 
-All accounts share one password: **`7UNWk-QJHDC-KbW7N-gRs6H`**
-
-| Account | Email | Organisation | Role |
-|---|---|---|---|
-| Alpha Designer | `designer@alpha.test` | Alpha Developments | Designer: uploads briefs, runs AI comparisons |
-| Alpha Reviewer | `reviewer@alpha.test` | Alpha Developments | Reviewer: approves or rejects changes |
-| Alpha Marketing | `marketing@alpha.test` | Alpha Developments | Marketing: sees approved changes and alerts |
-| Beta Reviewer | `reviewer@beta.test` | Beta Estates | Reviewer in a **different** organisation (isolation check) |
-| Alpha Org Admin *(extra)* | `orgadmin@alpha.test` | Alpha Developments | Settings, members, roles, audit log |
+| Account | Email | Password | Organisation | Role |
+|---|---|---|---|---|
+| Alpha Designer | `designer@alpha.test` | `7UNWk-QJHDC-KbW7N-gRs6H` | Alpha Developments | Designer: uploads briefs, runs AI comparisons |
+| Alpha Reviewer | `reviewer@alpha.test` | `7UNWk-QJHDC-KbW7N-gRs6H` | Alpha Developments | Reviewer: approves or rejects changes |
+| Alpha Marketing | `marketing@alpha.test` | `7UNWk-QJHDC-KbW7N-gRs6H` | Alpha Developments | Marketing: sees approved changes and alerts |
+| Beta Reviewer | `reviewer@beta.test` | `7UNWk-QJHDC-KbW7N-gRs6H` | Beta Estates | Reviewer in a **different** organisation (isolation check) |
+| Alpha Org Admin *(extra)* | `orgadmin@alpha.test` | `7UNWk-QJHDC-KbW7N-gRs6H` | Alpha Developments | Settings, members, roles, audit log |
 
 Sign in at the live app, or run locally (see [Run locally](#run-locally)). A browser holds one session per site, so sign out before switching accounts.
 
