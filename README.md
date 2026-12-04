@@ -95,6 +95,7 @@ Session auth uses CSRF: send `X-CSRFToken` (from the `csrftoken` cookie, set by 
 - **Isolation and permissions:** every tenant query is org-scoped (cross-org objects return 404); permissions are checked on the server and deny by default; approval has a single locked code path; roles cannot grant permissions the grantor lacks.
 - **Authentication:** session cookies (`Secure`, `HttpOnly`, `SameSite=Lax`), CSRF enforced, session rotated on login, generic login errors.
 - **Brute-force protection:** database-backed lockout per email (5 failures / 15 min) plus per-IP when the proxy chain is trusted. It does not trust `X-Forwarded-For` by default, so spoofing the header cannot bypass it. Covered by tests.
+- **Audit trail:** uploads, comparisons, decisions, role and member changes, plus sign-ins, failed sign-ins and lockouts are recorded against the user's organisation, with the role/member named in the details. Sign-in responses are identical for known and unknown emails.
 - **Hardening:** Django admin and API docs are not mounted in production; exact `ALLOWED_HOSTS`; HSTS; the frontend sends CSP (`frame-ancestors 'none'`, restricted sources), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
 - **Secrets:** environment variables only; the app refuses to start in production with the default `SECRET_KEY`.
 - **Dependencies:** `npm audit` and `pip-audit` reported no known vulnerabilities when last run.
