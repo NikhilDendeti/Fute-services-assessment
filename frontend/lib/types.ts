@@ -6,6 +6,7 @@ export type OrgInfo = {
   display_name: string;
   primary_color: string;
   logo_url: string;
+  timezone: string;
 };
 
 export type Me = {
@@ -106,6 +107,7 @@ export type OrgSettings = {
   display_name: string;
   primary_color: string;
   logo_url: string;
+  timezone: string;
   require_review_comment: boolean;
   ban_self_approval: boolean;
   required_approvals: number;

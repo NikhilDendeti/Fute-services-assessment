@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { ApiError, api, getOrgSlug, setOrgSlugStored } from "./api";
+import { setDisplayTimezone } from "./time";
 import type { Me } from "./types";
 
 type AuthState = {
@@ -28,6 +29,7 @@ async function fetchMe(): Promise<Me | null> {
       setOrgSlugStored(slug);
       me = await api.get<Me>("/me");
     }
+    setDisplayTimezone(me.current?.org.timezone); // show every timestamp in the organisation's timezone
     return me;
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) return null;
@@ -59,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await api.post("/auth/logout");
     setOrgSlugStored(null);
+    setDisplayTimezone(null);
     setMe(null);
   }, []);
 

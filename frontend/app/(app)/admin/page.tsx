@@ -23,7 +23,7 @@ function SettingsTab() {
     setErr(null);
     try {
       await api.patch("/org/settings", s);
-      setMsg("Settings saved. Reload the page to see new branding.");
+      setMsg("Settings saved. Reload the page to apply new branding and timezone.");
     } catch (x) {
       setErr(errorText(x));
     }
@@ -42,6 +42,19 @@ function SettingsTab() {
         </Field>
         <Field label="Logo URL">
           <input className={inputClass} value={s.logo_url} onChange={(e) => set("logo_url", e.target.value)} />
+        </Field>
+        <Field label="Timezone" hint="Times are shown in this timezone, and the daily AI limit resets at its midnight. Default Asia/Kolkata (IST).">
+          <input
+            list="timezones"
+            className={inputClass}
+            value={s.timezone}
+            onChange={(e) => set("timezone", e.target.value)}
+          />
+          <datalist id="timezones">
+            {["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Australia/Sydney", "Europe/London", "America/New_York", "UTC"].map((z) => (
+              <option key={z} value={z} />
+            ))}
+          </datalist>
         </Field>
         <Field label="AI model override" hint="Leave blank to use the server default.">
           <input className={inputClass} value={s.ai_model} onChange={(e) => set("ai_model", e.target.value)} />

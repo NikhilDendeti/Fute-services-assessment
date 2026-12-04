@@ -2,6 +2,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { buttonClass, type ButtonVariant } from "@/lib/buttonClass";
+import { formatDateTime } from "@/lib/time";
 
 export function Button({
   variant = "primary",
@@ -176,6 +177,5 @@ export function Tabs<T extends string>({
 }
 
 export function fmtDate(iso: string | null | undefined) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return formatDateTime(iso); // organisation timezone, with its label (e.g. "IST")
 }
