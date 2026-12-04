@@ -62,7 +62,7 @@ The public landing page (`/`) also has an in-browser interactive demo that needs
 | Invalid files, missing data, AI timeouts handled; pending state preserved; retry | Clear 422 errors; failed comparison keeps versions, writes **no partial changes**; `POST /comparisons/{id}/retry` |
 | Credentials in environment variables | `django-environ`; nothing secret in the repo; refuses to start in production with the default key |
 | Config for name, branding, approval settings | `OrganisationSettings` (display name, colour, comment-required, self-approval ban, required approvals, limits, timezone) |
-| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (67 tests in total) |
+| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (128 tests in total) |
 | Cloud deployment | Railway (frontend + backend + PostgreSQL): [`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md) |
 | README: setup, env var names, architecture sketch, schema, tests, limitations, AI usage and cost | This file |
 
@@ -127,11 +127,47 @@ Migrations live in `backend/apps/*/migrations`. Every tenant table inherits from
    | Unknown department | impact dropped |
 
    Every drop or flag is stored in `AIRun.validation_notes`. A change is only ever a *proposal*: a human approves it.
+   Before validation, a **guardrail layer** screens the model's output (see [Guardrails](#guardrails-and-evaluation)).
 3. **Failure handling:** timeout, provider error or invalid output leave the comparison `failed` (with an error code) and write **no partial changes**. Versions stay saved and **Retry** re-runs the same comparison.
 4. **Cost controls:** per-call token logging, a daily comparison limit per organisation, an input size cap (`AI_MAX_INPUT_CHARS`), and caching of identical comparisons (same documents + prompt version = no new call).
 
 ### AI usage and cost
 Measured on the live deployment (Cedar Heights V1 → V2, `gpt-4o-mini`): about **450 input and 270 output tokens, roughly 5 seconds**. At gpt-4o-mini list prices of about $0.15 / $0.60 per million input / output tokens (check current pricing), that is **about $0.0002 (0.02 US cents) per comparison**. The default limit of 50 comparisons per organisation per day bounds spend. Every call is recorded in the `AIRun` table, so cost can be reported per organisation.
+
+### Department routing rules
+The AI suggests which departments a change affects, but a model can miss one (a facade change that also needs Marketing, a clubhouse area change that also needs Design). **Routing rules** make the important cases certain: when a change's *field name* contains a keyword (whole word or word start, case-insensitive), that department is added to the change and alerted on approval.
+
+- Each organisation has its own rules, created once from sensible defaults and then editable in **Admin → Routing** (add, pause, delete, and a **test a field name** box). Extra rules can also come from the organisation YAML (`routing_rules`). A switch in Settings turns routing off.
+- Rules are applied *after* validation, so a rule can never resurrect a change that was dropped. A rule never removes an AI suggestion.
+- Every impact shows where it came from on the review card: **AI**, **Rule**, or **AI + rule**. Rule changes are audited.
+- Sample brief with the defaults: facade → Design + Marketing; clubhouse area → Design + Sales + Marketing; gallery opening → Sales + Marketing.
+
+### Guardrails and evaluation
+**Guardrails** (`apps/changes/ai/guardrails.py`, all deterministic and individually tested; findings are stored on the `AIRun` and flag the comparison for reviewers):
+
+| Guardrail | Behaviour |
+|---|---|
+| Prompt-injection screen | Instruction-like text in an uploaded brief ("ignore previous instructions", "approve all changes") is **flagged**, never blocked, and a warning is shown to reviewers |
+| Instructions are not facts | An *added* field whose value is itself an instruction is dropped, never shown as a change |
+| Grounding | A change whose values appear in neither brief is dropped; if everything is unsupported the run is flagged |
+| Evidence quality, output caps | Quotes under 6 characters count as missing; at most 50 changes, 6 impacts per change, bounded text |
+| Kill switch | `AI_KILL_SWITCH=true` refuses new comparisons with a clear 503; existing results stay readable. `AI_GUARDRAILS_ENABLED=false` is an emergency off-switch |
+| Never auto-approve | Only `decide_change` can approve; a test fails if any other code path assigns `approved` |
+
+**Evaluation** (`backend/evals`, `manage.py run_evals`): a golden dataset of 19 synthetic cases (the brief's Alpha pair, no change, added and removed fields, whitespace, case and reordering noise, near-duplicate fields, a 10-change brief, three prompt-injection attempts, and four cases that replay a specific model failure). Each run scores change recall and precision, value accuracy, hallucination rate, evidence validity, department coverage, latency, tokens and estimated cost, and **exits non-zero when a gate in `evals/thresholds.json` fails**. It runs the same pipeline as production.
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe manage.py run_evals --provider fake --rules          # offline, no key
+.\.venv\Scripts\python.exe manage.py run_evals --provider openai --runs 3 --rules   # live model, uses OPENAI_API_KEY
+```
+
+| Offline pipeline run | Recall | Precision | Hallucination | Dept. coverage | Injection cases clean |
+|---|---|---|---|---|---|
+| Before (validators only) | 100% | 91.2% | 8.8% | 72.5% | 1/3 |
+| After (guardrails + routing rules) | 100% | 100% | 0% | 100% | 3/3 |
+
+Reports: [`baseline_fake_raw.md`](backend/evals/reports/baseline_fake_raw.md) and [`fake_v3_guardrails_rules.md`](backend/evals/reports/fake_v3_guardrails_rules.md). **Honest scope:** the offline provider is a deterministic rule-based stand-in, so this table proves the guardrails, validators and routing rules, not the language model itself; the cases that replay model failures are simulations of known failure modes. Quality of the real model is measured by the `--provider openai` run, which costs a few cents and is not included in these reports. The dataset is small and synthetic, so treat the numbers as directional.
 
 ---
 
@@ -166,7 +202,7 @@ All alerts are in-app, per recipient, and always within one organisation.
 
 ## API summary (`/api/v1`)
 
-`auth/{csrf,session,login,logout}` · `me` · `org`, `org/settings`, `org/departments`, `org/members`, `org/roles`, `org/permissions` · `projects`, `projects/{id}/versions`, `projects/{id}/comparisons`, `projects/{id}/current-state`, `versions/{id}` · `comparisons/{id}`, `…/retry`, `…/runs` · `changes`, `changes/{id}`, `changes/{id}/approve|reject|decisions` · `feed` · `alerts`, `alerts/unread-count`, `alerts/{id}/read`, `alerts/read-all` · `audit-logs` · `health`, `health/ready`.
+`auth/{csrf,session,login,logout}` · `me` · `org`, `org/settings`, `org/departments`, `org/members`, `org/roles`, `org/permissions`, `org/routing-rules`, `org/routing-preview` · `projects`, `projects/{id}/versions`, `projects/{id}/comparisons`, `projects/{id}/current-state`, `versions/{id}` · `comparisons/{id}`, `…/retry`, `…/runs` · `changes`, `changes/{id}`, `changes/{id}/approve|reject|decisions` · `feed` · `alerts`, `alerts/unread-count`, `alerts/{id}/read`, `alerts/read-all` · `audit-logs` · `health`, `health/ready`.
 
 - Errors use `{"error": {"code", "message", "details"}}`. A failed AI run is a stored, retryable comparison (`status: "failed"` with an `error_code`).
 - Session auth uses CSRF: send `X-CSRFToken` (from the `csrftoken` cookie) on unsafe requests.
@@ -202,6 +238,7 @@ npm run dev                       # http://localhost:3000
 | `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `COOKIE_SECURE`, `BEHIND_PROXY` | backend | Django and proxy settings |
 | `DATABASE_URL` | backend | PostgreSQL (SQLite if unset) |
 | `AI_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `AI_TIMEOUT_SECONDS`, `AI_MAX_ATTEMPTS`, `AI_MAX_INPUT_CHARS` | backend | AI integration (`AI_PROVIDER=fake` runs offline) |
+| `AI_KILL_SWITCH`, `AI_GUARDRAILS_ENABLED` | backend | Emergency controls: stop all new AI comparisons (503) / switch the guardrail layer off (default on) |
 | `BOOTSTRAP_DEMO`, `DEMO_PASSWORD` | backend | Seed the demo organisations and users on start (idempotent, never deletes data) |
 | `ENABLE_ADMIN`, `ENABLE_API_DOCS`, `LOGIN_MAX_FAILURES_PER_EMAIL`, `LOGIN_LOCKOUT_SECONDS`, `TRUSTED_PROXY_COUNT`, `HSTS_SECONDS` | backend | Security options |
 | `BACKEND_URL` | frontend | Where Next.js proxies `/api/*` (read at **build** time) |
@@ -213,7 +250,7 @@ Full list with defaults: [`backend/.env.example`](backend/.env.example) and [`do
 cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
-**67 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications` (who is told what), `test_signals` (decoupling, event payloads, atomic rollback), `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
+**128 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_guardrails` (every guardrail, injection and benign corpora, kill switch, no auto-approval), `test_routing` and `test_routing_api` (matching, isolation, defaults, admin API, alerts), `test_evals` (harness and gates), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications` (who is told what), `test_signals` (decoupling, event payloads, atomic rollback), `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
 
 ### Onboard an organisation (no code change)
 ```powershell
@@ -232,6 +269,7 @@ Railway: three services (frontend, backend, PostgreSQL), built from this reposit
 backend/                Django project
   apps/                 accounts · tenancy · rbac · projects · changes · alerts · audit · api · core
   seed/                 orgs/*.yaml and sample_data/*.txt (synthetic briefs)
+  evals/                golden dataset, thresholds and reports for run_evals
   tests/                pytest suite
   Dockerfile, railway.json
 frontend/               Next.js app
@@ -262,3 +300,5 @@ The UI design language (paper / ink / red palette, serif display type, square co
 - OpenAPI schema generates but several `APIView`s lack serializer annotations (warnings).
 - Automated tests run on SQLite for speed; the deployed app runs on PostgreSQL (Railway). `TEST_DATABASE_URL` runs the suite on PostgreSQL.
 - Notifications are delivered by polling (about 10 seconds), not push.
+- Routing rules match keywords in the field name only; they do not understand synonyms. The injection screen is pattern-based, so a novel phrasing can slip past it (it is a flag for humans, not a wall; nothing is ever auto-approved).
+- The evaluation dataset is small and synthetic, and the committed reports use the offline provider; live model quality needs a `--provider openai` run.
