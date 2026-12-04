@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.urls import path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
@@ -50,6 +51,12 @@ urlpatterns = [
     # system
     path("health", HealthView.as_view()),
     path("health/ready", ReadyView.as_view()),
-    path("schema", SpectacularAPIView.as_view(**public), name="schema"),
-    path("docs", SpectacularSwaggerView.as_view(url_name="schema", **public)),
 ] + router.urls
+
+# API schema and Swagger UI describe every endpoint, so they are not public in production
+# (ENABLE_API_DOCS=true to expose them, or DEBUG for local development).
+if settings.ENABLE_API_DOCS:
+    urlpatterns += [
+        path("schema", SpectacularAPIView.as_view(**public), name="schema"),
+        path("docs", SpectacularSwaggerView.as_view(url_name="schema", **public)),
+    ]

@@ -29,11 +29,30 @@ if BEHIND_PROXY:
 
         raise ImproperlyConfigured("Set a real SECRET_KEY environment variable for deployment.")
 if env("RAILWAY_ENVIRONMENT", default=""):
-    # Railway's public domains and its health checker (healthcheck.railway.app) must be accepted.
-    ALLOWED_HOSTS = [*ALLOWED_HOSTS, ".railway.app", ".up.railway.app"]
-    _public = env("RAILWAY_PUBLIC_DOMAIN", default="")
-    if _public:
-        ALLOWED_HOSTS.append(_public)
+    # Exact hosts only (no *.railway.app wildcard): Railway's health checker plus this service's own domains.
+    # Set ALLOWED_HOSTS explicitly too if you attach a custom domain.
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, "healthcheck.railway.app"]
+    for _name in ("RAILWAY_PUBLIC_DOMAIN", "RAILWAY_PRIVATE_DOMAIN"):
+        _host = env(_name, default="")
+        if _host:
+            ALLOWED_HOSTS.append(_host)
+
+# --- Transport security ---
+# HSTS is on by default behind the TLS proxy. SECURE_SSL_REDIRECT is deliberately NOT enabled: Railway's health
+# checker calls the container over plain HTTP and would be redirected (and fail). The platform edge serves HTTPS.
+SECURE_HSTS_SECONDS = env.int("HSTS_SECONDS", default=31536000 if BEHIND_PROXY and not DEBUG else 0)
+
+# --- Surfaces that should not be public in production (off unless DEBUG, or explicitly enabled) ---
+ENABLE_ADMIN = env.bool("ENABLE_ADMIN", default=DEBUG)
+ENABLE_API_DOCS = env.bool("ENABLE_API_DOCS", default=DEBUG)
+
+# --- Login brute-force protection (database-backed, shared across workers, see apps/accounts/ratelimit.py) ---
+LOGIN_MAX_FAILURES_PER_EMAIL = env.int("LOGIN_MAX_FAILURES_PER_EMAIL", default=5)
+LOGIN_MAX_FAILURES_PER_IP = env.int("LOGIN_MAX_FAILURES_PER_IP", default=30)
+LOGIN_LOCKOUT_SECONDS = env.int("LOGIN_LOCKOUT_SECONDS", default=900)
+# How many trusted proxies sit in front of Django. 0 = ignore X-Forwarded-For entirely (it is client-controlled).
+# Only raise this once you have verified the proxy chain; the per-email lockout does not depend on it.
+TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -119,7 +138,6 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.api.errors.exception_handler",
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {
-        "login": env("THROTTLE_LOGIN", default="10/min"),
         "upload": env("THROTTLE_UPLOAD", default="30/min"),
         "compare": env("THROTTLE_COMPARE", default="10/min"),
     },
