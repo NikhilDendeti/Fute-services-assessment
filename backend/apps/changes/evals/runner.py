@@ -48,8 +48,7 @@ def run_case(case, client, *, model, use_rules, guardrails_on=True):
     old_facts = {k: v for k, _, v in extract_facts(case["old"])}
     new_facts = {k: v for k, _, v in extract_facts(case["new"])}
     out = pipeline.run_pipeline(result.changes, old_text=case["old"], new_text=case["new"], old_facts=old_facts,
-                                new_facts=new_facts, departments=departments, rules=_rules(departments, use_rules),
-                                guardrails_on=guardrails_on)
+                                new_facts=new_facts, departments=departments, rules=_rules(departments, use_rules), guardrails_on=guardrails_on)
     return {"drafts": out.drafts, "notes": out.notes, "findings": out.findings, "latency_ms": latency,
             "tokens": (result.tokens_in, result.tokens_out)}
 

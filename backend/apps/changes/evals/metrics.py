@@ -48,7 +48,7 @@ def score_case(case, drafts):
             extra += 1
     dept_expected = dept_covered = 0
     for key, exp in expected.items():
-        reported = {dept.key for dept, *_ in matched[key].impacts} if key in matched else set()
+        reported = {imp.department.key for imp in matched[key].impacts} if key in matched else set()
         dept_expected += len(exp["departments"])
         dept_covered += len(set(exp["departments"]) & reported)
     reported_n = len(drafts)

@@ -18,6 +18,14 @@ def norm(text):
 
 
 @dataclass
+class ImpactDraft:
+    department: object
+    action: str
+    is_inferred: bool = False
+    source: str = "ai"  # ai | rule | both
+
+
+@dataclass
 class ChangeDraft:
     field_key: str
     field_label: str
@@ -28,7 +36,7 @@ class ChangeDraft:
     evidence_new: str
     evidence_verified: bool
     is_inferred: bool
-    impacts: list = field(default_factory=list)  # [(Department, action, is_inferred)]
+    impacts: list = field(default_factory=list)  # [ImpactDraft]
 
 
 def _resolve_fact_key(ai_change, old_facts, new_facts):
@@ -106,6 +114,6 @@ def validate_changes(ai_set, *, old_text, new_text, old_facts, new_facts, depart
             if dept.pk in used:
                 continue
             used.add(dept.pk)
-            draft.impacts.append((dept, imp.suggested_action.strip()[:500], imp.is_inferred or inferred))
+            draft.impacts.append(ImpactDraft(dept, imp.suggested_action.strip()[:500], imp.is_inferred or inferred))
         drafts.append(draft)
     return drafts, notes

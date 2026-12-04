@@ -22,10 +22,11 @@ from apps.changes.ai.schema import PROMPT_VERSION
 from apps.changes.ai.validators import norm
 from apps.changes.models import AIRun, Change, ChangeImpact, Comparison
 from apps.changes.services.pipeline import run_pipeline
+from apps.changes.services.routing import load_rules
 from apps.changes.signals import comparison_completed
 from apps.projects.models import DocumentVersion, VersionFact
 from apps.tenancy.models import Department
-from apps.tenancy.services import get_org_settings
+from apps.tenancy.services import ensure_default_rules, get_org_settings
 
 log = logging.getLogger(__name__)
 
@@ -114,10 +115,14 @@ def execute(comparison, run, model, org_settings):
 
     old_facts = {f.key: f.value for f in VersionFact.objects.filter(version=old_v)}
     new_facts = {f.key: f.value for f in VersionFact.objects.filter(version=new_v)}
+    rules = []
+    if org_settings.use_routing_rules:
+        ensure_default_rules(org)  # first comparison of an org onboarded before routing existed
+        rules = load_rules(org)
     outcome = run_pipeline(
         result.changes, old_text=old_v.content_text, new_text=new_v.content_text,
         old_facts=old_facts, new_facts=new_facts, departments=departments,
-        guardrails_on=settings.AI_GUARDRAILS_ENABLED,
+        rules=rules, guardrails_on=settings.AI_GUARDRAILS_ENABLED,
     )
     drafts, notes = outcome.drafts, outcome.notes
 
@@ -130,8 +135,9 @@ def execute(comparison, run, model, org_settings):
                 evidence_new=d.evidence_new, evidence_verified=d.evidence_verified, is_inferred=d.is_inferred,
             )
             ChangeImpact.objects.bulk_create([
-                ChangeImpact(org=org, change=change, department=dept, suggested_action=action, is_inferred=inf)
-                for dept, action, inf in d.impacts
+                ChangeImpact(org=org, change=change, department=imp.department, suggested_action=imp.action,
+                             is_inferred=imp.is_inferred, source=imp.source)
+                for imp in d.impacts
             ])
         run.status = AIRun.Status.SUCCESS
         run.tokens_in, run.tokens_out = result.tokens_in, result.tokens_out

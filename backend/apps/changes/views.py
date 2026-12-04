@@ -71,7 +71,7 @@ class ImpactSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChangeImpact
-        fields = ["department", "department_name", "suggested_action", "is_inferred"]
+        fields = ["department", "department_name", "suggested_action", "is_inferred", "source"]
 
 
 class DecisionSerializer(serializers.ModelSerializer):

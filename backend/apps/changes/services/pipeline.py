@@ -2,12 +2,13 @@
 The pure part of a comparison: AI output in, reviewable drafts out. No database access, so the evaluation harness
 and the production request run exactly the same code (see apps/changes/evals).
 
-  AI output -> output guardrails -> validation against the documents -> (routing rules) -> drafts
+  AI output -> output guardrails -> validation against the documents -> routing rules -> drafts
 """
 from dataclasses import dataclass, field
 
 from apps.changes.ai import guardrails
 from apps.changes.ai.validators import validate_changes
+from apps.changes.services.routing import apply_rules
 
 
 @dataclass
@@ -31,4 +32,5 @@ def run_pipeline(ai_set, *, old_text, new_text, old_facts, new_facts, department
         ai_set, old_text=old_text, new_text=new_text, old_facts=old_facts, new_facts=new_facts,
         departments=departments,
     )
+    apply_rules(drafts, rules, notes)  # after validation, so a rule can never resurrect a dropped change
     return PipelineResult(drafts, notes, findings)
