@@ -1,8 +1,9 @@
-slug: alpha
+﻿slug: alpha
 name: Alpha Developments
 settings:
   display_name: Alpha Developments
   primary_color: "#c8192f"
+  timezone: Asia/Kolkata
   require_review_comment: true
   ban_self_approval: true
   required_approvals: 1

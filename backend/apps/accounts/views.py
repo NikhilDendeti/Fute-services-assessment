@@ -43,7 +43,7 @@ def me_payload(request):
     s = get_org_settings(m.org)
     payload["current"] = {
         "org": {"slug": m.org.slug, "name": m.org.name, "display_name": s.display_name or m.org.name,
-                "primary_color": s.primary_color, "logo_url": s.logo_url},
+                "primary_color": s.primary_color, "logo_url": s.logo_url, "timezone": s.timezone},
         "role": {"key": m.role.key, "name": m.role.name},
         "department": m.department.key if m.department else None,
         "permissions": sorted(m.permission_codes()),

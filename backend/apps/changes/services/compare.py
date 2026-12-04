@@ -8,6 +8,7 @@ import hashlib
 import logging
 import time
 from datetime import timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.db import transaction
@@ -27,9 +28,17 @@ from apps.tenancy.services import get_org_settings
 log = logging.getLogger(__name__)
 
 
+def org_day_start(org_settings):
+    """Start of 'today' in the ORGANISATION's timezone (not UTC): the daily AI limit resets at local midnight."""
+    try:
+        tz = ZoneInfo(org_settings.timezone or "UTC")
+    except ZoneInfoNotFoundError:
+        tz = ZoneInfo("UTC")
+    return timezone.now().astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def _check_quota(org, org_settings):
-    start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    used = AIRun.objects.for_org(org).filter(started_at__gte=start).count()
+    used = AIRun.objects.for_org(org).filter(started_at__gte=org_day_start(org_settings)).count()
     if used >= org_settings.daily_ai_limit:
         raise ServiceError("ai_quota_exceeded", "Daily AI comparison limit reached for this organisation.", 429)
 

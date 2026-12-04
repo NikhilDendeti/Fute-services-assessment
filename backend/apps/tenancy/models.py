@@ -24,6 +24,9 @@ class OrganisationSettings(models.Model):
     ban_self_approval = models.BooleanField(default=True)
     required_approvals = models.PositiveSmallIntegerField(default=1)
 
+    # IANA timezone name. Drives the "day" boundary of the daily AI limit and how times are shown in the app.
+    timezone = models.CharField(max_length=64, default="Asia/Kolkata")
+
     daily_ai_limit = models.PositiveIntegerField(default=50)
     max_upload_kb = models.PositiveIntegerField(default=512)
     ai_model = models.CharField(max_length=100, blank=True)  # blank = use env default

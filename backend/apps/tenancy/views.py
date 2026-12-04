@@ -14,8 +14,17 @@ from apps.tenancy.services import get_org_settings
 class OrgSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrganisationSettings
-        fields = ["display_name", "primary_color", "logo_url", "require_review_comment", "ban_self_approval",
-                  "required_approvals", "daily_ai_limit", "max_upload_kb", "ai_model"]
+        fields = ["display_name", "primary_color", "logo_url", "timezone", "require_review_comment",
+                  "ban_self_approval", "required_approvals", "daily_ai_limit", "max_upload_kb", "ai_model"]
+
+    def validate_timezone(self, value):
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            raise serializers.ValidationError("Use an IANA timezone name such as Asia/Kolkata.")
+        return value
 
     def validate_primary_color(self, value):
         if not re.fullmatch(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?", value):

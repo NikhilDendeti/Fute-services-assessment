@@ -1,8 +1,9 @@
-slug: beta
+﻿slug: beta
 name: Beta Estates
 settings:
   display_name: Beta Estates
   primary_color: "#1d4e5f"
+  timezone: Asia/Kolkata
   require_review_comment: false
   ban_self_approval: true
   required_approvals: 1
