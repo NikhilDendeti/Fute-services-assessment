@@ -1,0 +1,18 @@
+slug: beta
+name: Beta Estates
+settings:
+  display_name: Beta Estates
+  primary_color: "#1d4e5f"
+  require_review_comment: false
+  ban_self_approval: true
+  required_approvals: 1
+  daily_ai_limit: 30
+  max_upload_kb: 512
+departments:
+  - {key: design, name: Design}
+  - {key: marketing, name: Marketing}
+  - {key: sales, name: Sales}
+members:
+  - {email: reviewer@beta.test, full_name: Beta Reviewer, role: reviewer}
+projects:
+  - {code: B, name: Maple Court, description: "Fictional residential project (Project B)"}

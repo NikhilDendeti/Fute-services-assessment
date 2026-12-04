@@ -1,0 +1,21 @@
+slug: alpha
+name: Alpha Developments
+settings:
+  display_name: Alpha Developments
+  primary_color: "#c8192f"
+  require_review_comment: true
+  ban_self_approval: true
+  required_approvals: 1
+  daily_ai_limit: 50
+  max_upload_kb: 512
+departments:
+  - {key: design, name: Design}
+  - {key: marketing, name: Marketing}
+  - {key: sales, name: Sales}
+members:
+  - {email: designer@alpha.test, full_name: Alpha Designer, role: designer, department: design}
+  - {email: reviewer@alpha.test, full_name: Alpha Reviewer, role: reviewer}
+  - {email: marketing@alpha.test, full_name: Alpha Marketing, role: marketing, department: marketing}
+  - {email: orgadmin@alpha.test, full_name: Alpha Org Admin, role: org_admin}
+projects:
+  - {code: A, name: Cedar Heights, description: "Fictional residential project (Project A)"}

@@ -1,0 +1,9 @@
+.env
+*.sqlite3
+__pycache__/
+*.pyc
+.venv/
+backend/staticfiles/
+node_modules/
+.next/
+.pytest_cache/
