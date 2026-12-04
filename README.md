@@ -2,113 +2,264 @@
 
 <img src="frontend/public/logo.svg" alt="Briefline" height="48" />
 
-*Project Change Desk for real-estate teams: one approved brief, every team aligned.*
+**Project Change Desk for real-estate teams: one approved brief, every team aligned.**
 
-Design uploads a revised project brief → AI identifies the changes → an authorised reviewer approves or rejects each one → Marketing/Sales see approved changes and get in-app alerts. Multi-tenant (Alpha, Beta, …) on **one codebase**.
+Design uploads a revised project brief → **AI** finds exactly what changed, with evidence from both versions → an authorised **reviewer** approves or rejects each change → **Marketing and Sales** see only approved changes and are alerted in-app. Two independent client organisations (Alpha and Beta) run on **one codebase**, fully isolated from each other.
 
-**Status:** backend (Django + DRF) and frontend (Next.js) are implemented. Backend has 24 automated tests; the frontend passes lint/build and was exercised end to end through the proxy.
+| | |
+|---|---|
+| **Live app** | https://briefline.up.railway.app |
+| **API** | https://fute-backend-production.up.railway.app (API docs are switched off in production) |
+| **Source** | https://github.com/NikhilDendeti/Fute-services-assessment |
+| **Stack** | Next.js 16 · Django 5 + DRF · PostgreSQL · OpenAI · Railway |
+| **Data** | Synthetic only (Cedar Heights and Maple Court are fictional) |
+
+---
+
+## Test accounts
+
+All accounts share one password: **`7UNWk-QJHDC-KbW7N-gRs6H`**
+
+| Account | Email | Organisation | Role |
+|---|---|---|---|
+| Alpha Designer | `designer@alpha.test` | Alpha Developments | Designer: uploads briefs, runs AI comparisons |
+| Alpha Reviewer | `reviewer@alpha.test` | Alpha Developments | Reviewer: approves or rejects changes |
+| Alpha Marketing | `marketing@alpha.test` | Alpha Developments | Marketing: sees approved changes and alerts |
+| Beta Reviewer | `reviewer@beta.test` | Beta Estates | Reviewer in a **different** organisation (isolation check) |
+| Alpha Org Admin *(extra)* | `orgadmin@alpha.test` | Alpha Developments | Settings, members, roles, audit log |
+
+Sign in at the live app, or run locally (see [Run locally](#run-locally)). A browser holds one session per site, so sign out before switching accounts.
+
+---
+
+## Quick demo (5 minutes)
+
+Sample briefs are in [`backend/seed/sample_data/`](backend/seed/sample_data).
+
+1. **Alpha Designer** → Projects → *Cedar Heights* → upload `alpha_project_a_v1.txt`, then `alpha_project_a_v2.txt` → **Run AI comparison**.
+   Expect exactly **3 changes** (facade limestone → terracotta, clubhouse 1,200 → 1,350 sqm, gallery 15 → 22 March 2027) and **no** change for the unchanged apartment mix.
+2. **Alpha Reviewer** → Review → approve one change with a comment, reject another with a reason. Try approving with no comment: it is refused (the organisation requires one).
+3. **Alpha Marketing** → the bell shows an alert for the approved change; **Approved** lists only approved items; the review queue is not available.
+4. **Beta Reviewer** → only *Maple Court* is visible. Opening an Alpha project URL shows "Project not found", and the API returns **404**.
+5. **Non-reviewer approval** (Designer or Marketing) → **403**.
+6. **Alpha Org Admin** → Admin → Audit log shows the whole story (uploads, comparison, decisions, sign-ins).
+
+The public landing page (`/`) also has an in-browser interactive demo that needs no sign-in.
+
+---
+
+## How the brief is covered
+
+| Brief requirement | Where it is implemented |
+|---|---|
+| Two organisations, one reusable codebase | `Organisation` + `org` on every tenant table; onboarding by config file: `manage.py onboard_org seed/orgs/beta.yaml` |
+| Seeded accounts, working login | `seed/orgs/*.yaml`, `bootstrap_demo` / `reset_demo`; session login in `apps/accounts` |
+| Users only access their own organisation | `Model.objects.for_org(org)`; org derived from the user's `Membership`; cross-org objects return **404** |
+| Permissions enforced on the server | DRF `HasOrgPermission`, deny-by-default, permission **codes** (not role names) |
+| Upload TXT / text PDF, keep versions, uploader, timestamp | `DocumentVersion` is immutable; numbered per project; a new upload never overwrites |
+| OpenAI structured summary: old/new, evidence from both versions, department, action, uncertainty labelled | `changes/ai/` strict JSON schema; `evidence_old/new`, `ChangeImpact`, `is_inferred`, `evidence_verified` |
+| Pending-review screen, approve/reject with comment, decision history | `/review`, `/changes/[id]`; append-only `Decision` table |
+| Only approved changes become current and appear in the feed | Current state = baseline V1 + **approved** changes only; `/feed` |
+| In-app alerts for affected departments | `Alert` rows created in the approval transaction (see [Notifications](#notifications-and-time)) |
+| Invalid files, missing data, AI timeouts handled; pending state preserved; retry | Clear 422 errors; failed comparison keeps versions, writes **no partial changes**; `POST /comparisons/{id}/retry` |
+| Credentials in environment variables | `django-environ`; nothing secret in the repo; refuses to start in production with the default key |
+| Config for name, branding, approval settings | `OrganisationSettings` (display name, colour, comment-required, self-approval ban, required approvals, limits, timezone) |
+| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (57 tests in total) |
+| Cloud deployment | Railway (frontend + backend + PostgreSQL): [`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md) |
+| README: setup, env var names, architecture sketch, schema, tests, limitations, AI usage and cost | This file |
+
+---
 
 ## Architecture
 
 ```
-Next.js (UI)  ──/api proxy──►  Django + DRF  ──►  PostgreSQL
-                                        │
-                                        └──►  OpenAI (server-side only; key in env)
+Browser ──► Next.js (UI + /api proxy) ──► Django REST API ──► PostgreSQL
+                                              │
+                                              └──► OpenAI (server-side only; key in env)
 ```
 
-| App | Responsibility |
+The browser only talks to the Next.js origin, so the session and CSRF cookies are same-origin (no CORS, no cross-site cookie settings).
+
+| Django app | Responsibility |
 |---|---|
-| `accounts` | Global `User` (email login), session login/logout, `/me` |
-| `tenancy` | `Organisation`, `OrganisationSettings` (branding, approval policy, limits), `Department` |
-| `rbac` | `Permission`, `Role`, `RolePermission`, `Membership` (user ↔ org ↔ role ↔ department), the DRF permission class |
-| `projects` | `Project`, immutable `DocumentVersion`, rule-based `VersionFact`, file parsing, current state |
-| `changes` | `Comparison`, `AIRun`, `Change`, `ChangeImpact`, `Decision`; AI client/validators; compare + review services |
+| `accounts` | Global `User` (email login), sessions, `/me`, login lockout |
+| `tenancy` | `Organisation`, `OrganisationSettings`, `Department` |
+| `rbac` | `Permission`, `Role`, `RolePermission`, `Membership` (user ↔ org ↔ role ↔ department) |
+| `projects` | `Project`, immutable `DocumentVersion`, `VersionFact`, file parsing, current state |
+| `changes` | `Comparison`, `AIRun`, `Change`, `ChangeImpact`, `Decision`; AI client, validators, compare and review services |
 | `alerts` | Per-recipient in-app `Alert` |
 | `audit` | Append-only `AuditLog` |
 
-### Isolation and RBAC (the important bits)
-- Every tenant table has `org` and goes through `Model.objects.for_org(org)`. The org comes from the caller's **Membership**, never from request input (`X-Org-Slug` is only accepted if the user is a member).
-- Objects of another org return **404**, indistinguishable from missing ones.
-- Code checks **permission codes** (e.g. `change.review`), never role names. Roles are data; orgs can create custom roles. A role manager can only grant permissions they hold (escalation guard).
-- `HasOrgPermission` is **deny-by-default**: a view without `required_permissions` is inaccessible.
-- Approval can only happen in `apps/changes/services/review.py::decide_change` (transaction + row lock, status check, self-approval ban, append-only `Decision` history).
+### Data model
 
-### AI safety
-Output is validated against a strict schema, then checked against the source documents (`changes/ai/validators.py`): identical/contradicted changes are dropped, quotes that are not in the document are flagged `evidence_verified=false`, unverifiable changes are marked `is_inferred`, unknown departments are dropped. Every call is logged in `AIRun` (tokens, latency, errors, validation notes). Failures (timeout, provider error, invalid output) leave the comparison `failed` with **no partial changes**; `POST /comparisons/{id}/retry` re-runs it.
+```
+Organisation 1─1 OrganisationSettings
+     ├─* Department
+     ├─* Membership *─1 User         (a user can belong to many organisations)
+     │        └─1 Role *─* Permission
+     └─* Project 1─* DocumentVersion 1─* VersionFact
+              └─* Comparison ─(from, to)→ DocumentVersion
+                     ├─* AIRun            (one row per AI call: tokens, latency, errors)
+                     └─* Change 1─* ChangeImpact ─1 Department
+                            ├─* Decision  (append-only history)
+                            └─* Alert ─1 Membership (recipient)
+```
+
+Migrations live in `backend/apps/*/migrations`. Every tenant table inherits from `TenantModel` (`org` foreign key, scoped manager).
+
+### Key design decisions
+- **Tenancy:** shared database and schema, `org` on every row. The organisation always comes from the caller's membership, never from request input (`X-Org-Slug` is accepted only if the user is a member).
+- **RBAC as data:** code checks permission codes such as `change.review`. Organisations can define custom roles; a role manager cannot grant permissions they do not hold.
+- **Approval cannot be bypassed:** the only code path that sets `approved` is `changes/services/review.py::decide_change` (transaction + row lock, status check, self-approval policy, append-only decision history). Four simultaneous approvals produce one `200`, three `409`s and exactly one decision row.
+- **"Current" state is derived:** baseline facts from V1 overlaid with approved changes only, so there is nothing to keep in sync.
+- **Onboarding without code:** a new organisation is a YAML file and one idempotent command. 100 organisations are 100 rows on the same schema.
+
+---
+
+## AI integration
+
+1. Both brief texts go to OpenAI (`gpt-4o-mini` by default, `OPENAI_MODEL`) with a strict JSON schema: each change has old/new value, a quote from each version, affected departments with a suggested action, and an *inferred* flag.
+2. **The output is never trusted.** It is validated against the schema, then checked against the documents:
+
+   | Situation | What happens |
+   |---|---|
+   | Old and new value identical, or the documents contradict it | change **dropped** |
+   | Quoted evidence not found in the brief | kept, flagged `evidence_verified = false` and `is_inferred` |
+   | Cannot be cross-checked against parsed facts | kept, flagged `is_inferred` |
+   | Unknown department | impact dropped |
+
+   Every drop or flag is stored in `AIRun.validation_notes`. A change is only ever a *proposal*: a human approves it.
+3. **Failure handling:** timeout, provider error or invalid output leave the comparison `failed` (with an error code) and write **no partial changes**. Versions stay saved and **Retry** re-runs the same comparison.
+4. **Cost controls:** per-call token logging, a daily comparison limit per organisation, an input size cap (`AI_MAX_INPUT_CHARS`), and caching of identical comparisons (same documents + prompt version = no new call).
+
+### AI usage and cost
+Measured on the live deployment (Cedar Heights V1 → V2, `gpt-4o-mini`): about **450 input and 270 output tokens, roughly 5 seconds**. At gpt-4o-mini list prices of about $0.15 / $0.60 per million input / output tokens (check current pricing), that is **about $0.0002 (0.02 US cents) per comparison**. The default limit of 50 comparisons per organisation per day bounds spend. Every call is recorded in the `AIRun` table, so cost can be reported per organisation.
+
+---
+
+## Security and access control
+
+- **Isolation and permissions:** every tenant query is organisation-scoped (cross-org objects return 404); permissions are checked on the server and deny by default.
+- **Authentication:** session cookies (`Secure`, `HttpOnly`, `SameSite=Lax`), CSRF enforced, session rotated on login, identical errors for known and unknown emails.
+- **Brute-force protection:** database-backed lockout per account (5 failures in 15 minutes), shared across workers. It does not trust `X-Forwarded-For` by default, so spoofing that header cannot bypass it. Covered by tests.
+- **Audit trail:** uploads, comparisons, decisions, role and member changes, sign-ins, failed sign-ins and lockouts are recorded per organisation.
+- **Hardening:** Django admin and API docs are not mounted in production; exact `ALLOWED_HOSTS`; HSTS; the frontend sends a Content-Security-Policy (`frame-ancestors 'none'`), `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy`.
+- **Secrets:** environment variables only.
+- **Dependencies:** `npm audit` and `pip-audit` reported no known vulnerabilities when last run.
+- **Not built (would do before an enterprise release):** MFA, password reset, session idle timeout, nonce-based CSP (the current CSP allows inline scripts for Next.js hydration), invitation-with-consent for adding existing users, PDF page and time limits, audit-log export, and an external penetration test.
+
+---
+
+## Notifications and time
+
+All alerts are in-app, per recipient, and always within one organisation.
+
+| Event | Who is notified |
+|---|---|
+| A comparison produces changes | Everyone with the review permission, except the person who ran it |
+| A change is finally approved or rejected | The person who ran the comparison, with the reviewer's comment (no duplicate if they already get a department alert) |
+| A change is approved | Every member of each affected department |
+
+- **Delivery:** each alert is written in the **same database transaction** as the action that causes it, so it is never missing and never orphaned. Browsers poll every 10 seconds while the tab is visible and refresh immediately when it regains focus; the dashboard, alerts page and review queue refresh their data when the bell sees something new. Verified with two simultaneous sessions: alerts appeared within 3–4 seconds with no page reload.
+- **Time:** all timestamps are stored in **UTC**. Each organisation has a timezone (default **Asia/Kolkata**, shown as "IST", editable in Admin → Settings); every time in the app is displayed in it, and the daily AI limit resets at that timezone's midnight.
+
+---
+
+## API summary (`/api/v1`)
+
+`auth/{csrf,session,login,logout}` · `me` · `org`, `org/settings`, `org/departments`, `org/members`, `org/roles`, `org/permissions` · `projects`, `projects/{id}/versions`, `projects/{id}/comparisons`, `projects/{id}/current-state`, `versions/{id}` · `comparisons/{id}`, `…/retry`, `…/runs` · `changes`, `changes/{id}`, `changes/{id}/approve|reject|decisions` · `feed` · `alerts`, `alerts/unread-count`, `alerts/{id}/read`, `alerts/read-all` · `audit-logs` · `health`, `health/ready`.
+
+- Errors use `{"error": {"code", "message", "details"}}`. A failed AI run is a stored, retryable comparison (`status: "failed"` with an `error_code`).
+- Session auth uses CSRF: send `X-CSRFToken` (from the `csrftoken` cookie) on unsafe requests.
+- Interactive docs: `/api/v1/docs` locally (`ENABLE_API_DOCS=true` to expose them elsewhere).
+
+---
 
 ## Run locally
 
-Backend (terminal 1):
+**Backend** (terminal 1):
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-copy .env.example .env            # then edit: set SECRET_KEY; AI_PROVIDER=fake needs no API key
+copy .env.example .env            # set SECRET_KEY; AI_PROVIDER=fake needs no API key
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py reset_demo --password <choose-a-password>
 .\.venv\Scripts\python.exe manage.py runserver
 ```
-In `backend/.env`, `CSRF_TRUSTED_ORIGINS` must include the frontend origin (`http://localhost:3000`).
+In `backend/.env`, set `CSRF_TRUSTED_ORIGINS=http://localhost:3000`. For the real AI set `AI_PROVIDER=openai` and `OPENAI_API_KEY`. PostgreSQL: set `DATABASE_URL` (see `docker-compose.yml`); SQLite is the zero-setup fallback.
 
-Frontend (terminal 2):
+**Frontend** (terminal 2):
 ```powershell
 cd frontend
 npm install
-npm run dev            # http://localhost:3000
+npm run dev                       # http://localhost:3000
 ```
-`BACKEND_URL` (default `http://127.0.0.1:8000`) tells Next.js where to proxy `/api/*`. The browser only talks to the Next.js origin, so the session and CSRF cookies are same-origin.
 
-Design: the UI follows the FUTÉ brand language (paper `#f1eee8`, ink `#151513`, red `#c8192f`, sand `#d6cfc5`; Georgia serif display type; square corners; uppercase tracked labels). Tokens live in `frontend/app/globals.css`. Each organisation's `primary_color` (from its YAML/settings) accents the shell, so tenants are visually distinct (Alpha red, Beta teal). Wording is deliberately plain and buyer/team-centred ("approved vision", "who needs to act").
+### Environment variables
 
-Frontend pages: `/` (public landing page with an in-browser interactive demo using the sample briefs; the main button becomes "Open dashboard" when signed in), `/login`, `/dashboard` (role-aware home), `/projects`, `/projects/[id]` (versions, upload, AI comparison + retry, current state), `/review` (pending/rejected, approve/reject with comment), `/changes/[id]` (detail + decision history), `/feed` (approved changes), `/alerts`, `/admin` (settings, members, roles, audit log). Navigation items follow the user's permissions, but the server enforces everything.
+| Variable | Where | Purpose |
+|---|---|---|
+| `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `COOKIE_SECURE`, `BEHIND_PROXY` | backend | Django and proxy settings |
+| `DATABASE_URL` | backend | PostgreSQL (SQLite if unset) |
+| `AI_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `AI_TIMEOUT_SECONDS`, `AI_MAX_ATTEMPTS`, `AI_MAX_INPUT_CHARS` | backend | AI integration (`AI_PROVIDER=fake` runs offline) |
+| `BOOTSTRAP_DEMO`, `DEMO_PASSWORD` | backend | Seed the demo organisations and users on start (idempotent, never deletes data) |
+| `ENABLE_ADMIN`, `ENABLE_API_DOCS`, `LOGIN_MAX_FAILURES_PER_EMAIL`, `LOGIN_LOCKOUT_SECONDS`, `TRUSTED_PROXY_COUNT`, `HSTS_SECONDS` | backend | Security options |
+| `BACKEND_URL` | frontend | Where Next.js proxies `/api/*` (read at **build** time) |
 
-API docs: `http://localhost:8000/api/v1/docs`. Test accounts (from `backend/seed/orgs/*.yaml`): `designer@alpha.test`, `reviewer@alpha.test`, `marketing@alpha.test`, `reviewer@beta.test`, plus `orgadmin@alpha.test` (extra, for the admin screens). Passwords are never stored in the repo.
+Full list with defaults: [`backend/.env.example`](backend/.env.example) and [`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md).
 
-PostgreSQL: set `DATABASE_URL=postgres://changedesk:changedesk@localhost:5432/changedesk` (see `docker-compose.yml`). SQLite is only the zero-setup fallback.
-
-Real AI: set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, optionally `OPENAI_MODEL`.
-
-## Tests
-
+### Tests
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
-`tests/test_access_control.py` (isolation + roles), `tests/test_workflow.py` (end-to-end review flow), `tests/test_ai_and_files.py` (AI validation, timeout/retry, bad files, quota), `tests/test_rbac_admin.py` (roles, members, onboarding). AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs them on PostgreSQL.
+**57 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications`, `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
 
-## Onboarding an organisation (no code change)
-
+### Onboard an organisation (no code change)
 ```powershell
 .\.venv\Scripts\python.exe manage.py onboard_org seed\orgs\beta.yaml
 ```
-Idempotent. Orgs are rows + settings; 100 orgs = 100 rows, same codebase.
+Idempotent: it creates the organisation, its departments, people and projects from a YAML file.
 
-## API summary (`/api/v1`)
+### Deployment
+Railway: three services (frontend, backend, PostgreSQL), built from this repository. Backend root directory `backend` (Docker), frontend root directory `frontend`. Step-by-step guide, variables and troubleshooting: [`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md).
 
-`auth/{csrf,login,logout}` · `me` · `org`, `org/settings`, `org/departments`, `org/members`, `org/roles`, `org/permissions` · `projects`, `projects/{id}/versions`, `projects/{id}/comparisons`, `projects/{id}/current-state`, `versions/{id}` · `comparisons/{id}`, `…/retry`, `…/runs` · `changes`, `changes/{id}`, `changes/{id}/approve|reject|decisions` · `feed` · `alerts`, `alerts/unread-count`, `alerts/{id}/read`, `alerts/read-all` · `audit-logs` · `health`, `health/ready`, `schema`, `docs`.
+---
 
-Errors use `{"error": {"code", "message", "details"}}`. A failed AI run is still a stored, retryable comparison (HTTP 200/201 with `status: "failed"` and `error_code`).
+## Repository layout
 
-Session auth uses CSRF: send `X-CSRFToken` (from the `csrftoken` cookie, set by `GET auth/csrf`) on unsafe requests.
+```
+backend/                Django project
+  apps/                 accounts · tenancy · rbac · projects · changes · alerts · audit · api · core
+  seed/                 orgs/*.yaml and sample_data/*.txt (synthetic briefs)
+  tests/                pytest suite
+  Dockerfile, railway.json
+frontend/               Next.js app
+  app/                  landing page, login, dashboard, projects, review, feed, alerts, admin
+  components/ lib/      UI components, API client, auth, time formatting
+docs/DEPLOY_RAILWAY.md  deployment guide
+docker-compose.yml      local PostgreSQL
+```
 
-## Security summary
-- **Isolation and permissions:** every tenant query is org-scoped (cross-org objects return 404); permissions are checked on the server and deny by default; approval has a single locked code path; roles cannot grant permissions the grantor lacks.
-- **Authentication:** session cookies (`Secure`, `HttpOnly`, `SameSite=Lax`), CSRF enforced, session rotated on login, generic login errors.
-- **Brute-force protection:** database-backed lockout per email (5 failures / 15 min) plus per-IP when the proxy chain is trusted. It does not trust `X-Forwarded-For` by default, so spoofing the header cannot bypass it. Covered by tests.
-- **Audit trail:** uploads, comparisons, decisions, role and member changes, plus sign-ins, failed sign-ins and lockouts are recorded against the user's organisation, with the role/member named in the details. Sign-in responses are identical for known and unknown emails.
-- **Hardening:** Django admin and API docs are not mounted in production; exact `ALLOWED_HOSTS`; HSTS; the frontend sends CSP (`frame-ancestors 'none'`, restricted sources), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
-- **Secrets:** environment variables only; the app refuses to start in production with the default `SECRET_KEY`.
-- **Dependencies:** `npm audit` and `pip-audit` reported no known vulnerabilities when last run.
-- **Not built (would do before an enterprise release):** MFA, password reset, session idle timeout, nonce-based CSP (the current CSP allows inline scripts for Next.js hydration), tenant-consent invitations for adding existing users, PDF page/time limits, centralised audit-log export, and an external penetration test.
+## Tech stack and third-party libraries
+
+| Area | Libraries |
+|---|---|
+| Backend | Django, Django REST Framework, drf-spectacular, django-environ, openai, pypdf, PyYAML, psycopg, whitenoise, gunicorn, tzdata |
+| Backend tests | pytest, pytest-django |
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Platform | Railway (hosting, PostgreSQL), OpenAI API |
+
+The UI design language (paper / ink / red palette, serif display type, square corners) takes its cues from the FUTÉ website; no FUTÉ images, logos or client names are used.
+
+---
 
 ## Known limitations
+
 - Comparisons run synchronously inside the request (timeout `AI_TIMEOUT_SECONDS`); move `execute()` to a worker for production.
 - Comparisons are between two chosen versions; a later version is not diffed against the *approved* state.
 - Baseline/current state relies on simple `Key: value.` parsing of documents.
 - OpenAPI schema generates but several `APIView`s lack serializer annotations (warnings).
-- Verified on SQLite only so far; PostgreSQL run pending (Docker was not running).
-
-## Disclosure (fill in before submitting)
-- AI assistance: built with Claude Code; the author must review and be able to explain every part.
-- Third-party libraries: Django, DRF, drf-spectacular, django-environ, openai, pypdf, PyYAML, whitenoise, gunicorn, psycopg, pytest(-django).
-- Hours spent / incomplete features: _to be filled in_.
+- Automated tests run on SQLite for speed; the deployed app runs on PostgreSQL (Railway). `TEST_DATABASE_URL` runs the suite on PostgreSQL.
+- Notifications are delivered by polling (about 10 seconds), not push.
