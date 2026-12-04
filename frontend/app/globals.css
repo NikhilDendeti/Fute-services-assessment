@@ -70,6 +70,35 @@ body {
   color: var(--fute);
 }
 
+/* Scroll-reveal: only hidden when scripting is available, so content never disappears without JS. */
+@media (scripting: enabled) {
+  .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 0.6s ease,
+      transform 0.6s ease;
+  }
+  .reveal.is-in {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.slide-in {
+  animation: slide-in 0.35s ease both;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }

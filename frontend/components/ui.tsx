@@ -1,24 +1,14 @@
 "use client";
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { buttonClass, type ButtonVariant } from "@/lib/buttonClass";
 
 export function Button({
   variant = "primary",
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" | "ghost" }) {
-  const styles = {
-    primary: "bg-ink text-white hover:bg-brand",
-    secondary: "border border-ink text-ink hover:bg-ink hover:text-white",
-    danger: "border border-fute text-fute hover:bg-fute hover:text-white",
-    ghost: "text-ink hover:bg-sand/50",
-  }[variant];
-  return (
-    <button
-      {...props}
-      className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition disabled:cursor-not-allowed disabled:opacity-40 ${styles} ${className}`}
-    />
-  );
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return <button {...props} className={buttonClass(variant, className)} />;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {

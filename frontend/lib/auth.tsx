@@ -17,6 +17,9 @@ const AuthContext = createContext<AuthState | null>(null);
 
 async function fetchMe(): Promise<Me | null> {
   try {
+    // Cheap probe that always answers 200, so anonymous visitors never produce a 401 in the console.
+    const { authenticated } = await api.get<{ authenticated: boolean }>("/auth/session");
+    if (!authenticated) return null;
     let me = await api.get<Me>("/me");
     // Several memberships and none chosen yet: pick the first (the header switcher can change it).
     const stored = getOrgSlug();
