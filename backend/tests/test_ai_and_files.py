@@ -58,9 +58,10 @@ def test_ai_inventing_changes_is_caught(world, monkeypatch):
         AIChange(field_label="Apartment mix", change_type="modified", old_value="2 and 3 BHK", new_value="3 BHK only",
                  evidence_old="Apartment mix: 2 and 3 BHK", evidence_new="Apartment mix: 3 BHK only",
                  impacts=[AIImpact(department="sales", suggested_action="Update unit mix")]),
-        # fabricated quote + unknown field + unknown department -> kept only as 'inferred', bad impact dropped
-        AIChange(field_label="Swimming pool", change_type="added", new_value="Olympic pool",
-                 evidence_new="Swimming pool: Olympic pool is being added",
+        # real values but a fabricated quote + unknown field + unknown department -> kept only as 'inferred',
+        # bad impact dropped
+        AIChange(field_label="Developer brand", change_type="added", new_value="Cedar Heights",
+                 evidence_new="Developer brand: Cedar Heights is the developer",
                  impacts=[AIImpact(department="legal", suggested_action="Check permits"),
                           AIImpact(department="marketing", suggested_action="Announce")]),
     ]
@@ -70,7 +71,7 @@ def test_ai_inventing_changes_is_caught(world, monkeypatch):
 
     labels = set(Change.objects.values_list("field_label", flat=True))
     assert "Apartment mix" not in labels  # invented change dropped
-    pool = Change.objects.get(field_label="Swimming pool")
+    pool = Change.objects.get(field_label="Developer brand")
     assert pool.is_inferred and not pool.evidence_verified
     assert list(pool.impacts.values_list("department__key", flat=True)) == ["marketing"]  # 'legal' not an org dept
     notes = AIRun.objects.get().validation_notes

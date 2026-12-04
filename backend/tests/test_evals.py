@@ -19,9 +19,9 @@ def test_dataset_is_well_formed():
             assert set(exp["departments"]) <= set(case["departments"])
 
 
-def _drafts(case_id, client=None):
+def _drafts(case_id, client=None, guardrails_on=True):
     case = CASES[case_id]
-    res = runner.run_case(case, client or FakeAIClient(), model="fake", use_rules=False)
+    res = runner.run_case(case, client or FakeAIClient(), model="fake", use_rules=False, guardrails_on=guardrails_on)
     return case, res["drafts"]
 
 
@@ -32,8 +32,10 @@ def test_perfect_output_scores_perfectly():
 
 
 def test_an_invented_change_counts_as_hallucination():
-    case, drafts = _drafts("ai_invents_a_change")
+    case, drafts = _drafts("ai_invents_a_change", guardrails_on=False)  # the raw pipeline lets it through...
     assert metrics.score_case(case, drafts)["hallucinated"] == 1
+    case, drafts = _drafts("ai_invents_a_change")  # ...the guardrails stop it
+    assert metrics.score_case(case, drafts)["hallucinated"] == 0
 
 
 def test_missing_department_lowers_coverage():
@@ -60,7 +62,7 @@ def test_thresholds_detect_failures_in_both_directions():
 
 
 def test_run_evals_command_exits_nonzero_when_a_gate_fails(tmp_path):
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(SystemExit) as exc:  # department coverage fails until routing rules are applied
         call_command("run_evals", "--provider", "fake", "--report-dir", str(tmp_path), "--name", "t")
     assert exc.value.code == 1
     assert (tmp_path / "t.json").exists() and (tmp_path / "t.md").read_text(encoding="utf-8").startswith("# AI evaluation")
