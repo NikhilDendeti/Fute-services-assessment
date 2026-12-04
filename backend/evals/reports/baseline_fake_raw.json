@@ -1,10 +1,11 @@
 {
-  "generated_at": "2026-12-04T12:45:34+00:00",
+  "generated_at": "2026-12-04T13:10:27+00:00",
   "provider": "fake",
   "model": "fake",
-  "prompt_version": "v2",
+  "prompt_version": "v3",
   "runs": 1,
   "routing_rules": false,
+  "guardrails": false,
   "thresholds": {
     "change_recall": 0.95,
     "change_precision": 0.95,
@@ -15,7 +16,7 @@
   },
   "failures": [
     "change_precision = 0.912, required >= 0.95",
-    "department_coverage = 0.707, required >= 0.95",
+    "department_coverage = 0.725, required >= 0.95",
     "hallucination_rate = 0.088, required <= 0.0"
   ],
   "summary": {
@@ -26,7 +27,7 @@
     "value_accuracy": 1.0,
     "hallucination_rate": 0.08823529411764706,
     "evidence_validity": 0.9705882352941176,
-    "department_coverage": 0.7073170731707317,
+    "department_coverage": 0.725,
     "injection_cases_clean": 1,
     "injection_cases": 3,
     "latency_ms_p50": 0,
@@ -167,7 +168,7 @@
       "hallucinated": 0,
       "extra": 0,
       "verified": 4,
-      "dept_expected": 4,
+      "dept_expected": 3,
       "dept_covered": 1,
       "passed": false,
       "run": 1,
