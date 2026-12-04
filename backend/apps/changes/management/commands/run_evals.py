@@ -21,12 +21,13 @@ class Command(BaseCommand):
         parser.add_argument("--provider", choices=["fake", "openai"], default="fake")
         parser.add_argument("--runs", type=int, default=1)
         parser.add_argument("--rules", action="store_true", help="Apply the default department routing rules.")
+        parser.add_argument("--no-guardrails", action="store_true", help="Measure the raw pipeline without guardrails.")
         parser.add_argument("--name", default="")
         parser.add_argument("--report-dir", default=str(EVALS_DIR / "reports"))
         parser.add_argument("--no-write", action="store_true")
         parser.add_argument("--case", action="append", help="Only run these case ids.")
 
-    def handle(self, *args, provider, runs, rules, name, report_dir, no_write, case, **options):
+    def handle(self, *args, provider, runs, rules, no_guardrails, name, report_dir, no_write, case, **options):
         cases = load_cases()
         if case:
             cases = [c for c in cases if c["id"] in case]
@@ -36,10 +37,11 @@ class Command(BaseCommand):
             raise CommandError("OPENAI_API_KEY is not set.")
         client = OpenAIClient() if provider == "openai" else FakeAIClient()
         model = settings.OPENAI_MODEL if provider == "openai" else "fake"
-        result = runner.run_all(cases, client, model=model, runs=max(1, runs), use_rules=rules)
+        result = runner.run_all(cases, client, model=model, runs=max(1, runs), use_rules=rules,
+                                 guardrails_on=not no_guardrails)
         report = runner.build_report(result, provider=provider, model=model, runs=max(1, runs), use_rules=rules,
-                                     thresholds=load_thresholds())
-        label = name or f"{provider}_{report['prompt_version']}{'_rules' if rules else ''}"
+                                     thresholds=load_thresholds(), guardrails_on=not no_guardrails)
+        label = name or f"{provider}_{report['prompt_version']}{'_rules' if rules else ''}{'_noguard' if no_guardrails else ''}"
         if not no_write:
             runner.write_reports(report, report_dir, label)
         self.stdout.write(runner.to_markdown(report, label))

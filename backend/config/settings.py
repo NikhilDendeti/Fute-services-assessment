@@ -164,6 +164,8 @@ OPENAI_TEMPERATURE = env.float("OPENAI_TEMPERATURE", default=None)
 AI_TIMEOUT_SECONDS = env.int("AI_TIMEOUT_SECONDS", default=30)
 AI_MAX_ATTEMPTS = env.int("AI_MAX_ATTEMPTS", default=5)
 AI_MAX_INPUT_CHARS = env.int("AI_MAX_INPUT_CHARS", default=40000)
+AI_KILL_SWITCH = env.bool("AI_KILL_SWITCH", default=False)  # true = refuse new AI comparisons (503)
+AI_GUARDRAILS_ENABLED = env.bool("AI_GUARDRAILS_ENABLED", default=True)  # emergency off-switch only
 
 LOGGING = {
     "version": 1,

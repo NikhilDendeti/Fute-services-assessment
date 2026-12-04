@@ -46,6 +46,8 @@ def _check_quota(org, org_settings):
 
 
 def start_comparison(*, membership, project, from_version, to_version, request=None):
+    if settings.AI_KILL_SWITCH:  # operator emergency stop: no new AI calls, existing results stay readable
+        raise ServiceError("ai_disabled", "AI comparisons are temporarily disabled by an administrator.", 503)
     org = project.org
     if from_version.project_id != project.id or to_version.project_id != project.id:
         raise ServiceError("invalid_version_pair", "Both versions must belong to this project.", 422)
@@ -115,6 +117,7 @@ def execute(comparison, run, model, org_settings):
     outcome = run_pipeline(
         result.changes, old_text=old_v.content_text, new_text=new_v.content_text,
         old_facts=old_facts, new_facts=new_facts, departments=departments,
+        guardrails_on=settings.AI_GUARDRAILS_ENABLED,
     )
     drafts, notes = outcome.drafts, outcome.notes
 
@@ -135,15 +138,20 @@ def execute(comparison, run, model, org_settings):
         run.latency_ms = int((time.monotonic() - started) * 1000)
         run.raw_response = (result.raw or "")[:20000]
         run.validation_notes = notes
+        run.guardrail_findings = outcome.findings
         run.save()
         comparison.status = Comparison.Status.SUCCEEDED
         comparison.completed_at = timezone.now()
+        comparison.has_warnings = outcome.has_warnings
         comparison.save()
         # Announce completion inside the same transaction: subscribers (alerts) only ever see changes that were
         # really saved, and their rows roll back with this block if anything fails.
         comparison_completed.send(sender=Comparison, comparison=comparison, change_count=len(drafts))
     record(org=org, actor=comparison.requested_by, action="comparison.succeeded", entity=comparison,
-           metadata={"changes": len(drafts), "dropped_or_flagged": len(notes)})
+           metadata={"changes": len(drafts), "dropped_or_flagged": len(notes), "warnings": outcome.has_warnings})
+    if outcome.has_warnings:
+        record(org=org, actor=comparison.requested_by, action="comparison.flagged", entity=comparison,
+               metadata={"guardrails": sorted({f["guardrail"] for f in outcome.findings if f["severity"] == "warn"})})
 
 
 def _fail(comparison, run, exc, started):

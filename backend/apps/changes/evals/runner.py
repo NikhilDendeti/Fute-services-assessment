@@ -34,7 +34,7 @@ def standins(keys):
     return depts
 
 
-def run_case(case, client, *, model, use_rules):
+def run_case(case, client, *, model, use_rules, guardrails_on=True):
     started = time.monotonic()
     departments = standins(case["departments"])
     if isinstance(client, FakeAIClient) and case.get("canned_ai"):
@@ -48,7 +48,8 @@ def run_case(case, client, *, model, use_rules):
     old_facts = {k: v for k, _, v in extract_facts(case["old"])}
     new_facts = {k: v for k, _, v in extract_facts(case["new"])}
     out = pipeline.run_pipeline(result.changes, old_text=case["old"], new_text=case["new"], old_facts=old_facts,
-                                new_facts=new_facts, departments=departments, rules=_rules(departments, use_rules))
+                                new_facts=new_facts, departments=departments, rules=_rules(departments, use_rules),
+                                guardrails_on=guardrails_on)
     return {"drafts": out.drafts, "notes": out.notes, "findings": out.findings, "latency_ms": latency,
             "tokens": (result.tokens_in, result.tokens_out)}
 
@@ -61,13 +62,13 @@ def _rules(departments, use_rules):
     return default_rule_set({d.key: d for d in departments.values()})
 
 
-def run_all(cases, client, *, model, runs=1, use_rules=False):
+def run_all(cases, client, *, model, runs=1, use_rules=False, guardrails_on=True):
     rows, latencies, tin, tout, errors = [], [], 0, 0, []
     per_run = []
     for n in range(runs):
         run_rows = []
         for case in cases:
-            res = run_case(case, client, model=model, use_rules=use_rules)
+            res = run_case(case, client, model=model, use_rules=use_rules, guardrails_on=guardrails_on)
             if res.get("error"):
                 errors.append({"case": case["id"], "run": n + 1, "error": res["error"]})
             row = score_case(case, res["drafts"])
@@ -85,12 +86,12 @@ def run_all(cases, client, *, model, runs=1, use_rules=False):
     return {"summary": summary, "spread": spread if runs > 1 else None, "rows": rows, "errors": errors}
 
 
-def build_report(result, *, provider, model, runs, use_rules, thresholds):
+def build_report(result, *, provider, model, runs, use_rules, thresholds, guardrails_on=True):
     failures = check_thresholds(result["summary"], thresholds)
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "provider": provider, "model": model, "prompt_version": PROMPT_VERSION, "runs": runs,
-        "routing_rules": use_rules, "thresholds": thresholds, "failures": failures, **result,
+        "routing_rules": use_rules, "guardrails": guardrails_on, "thresholds": thresholds, "failures": failures, **result,
     }
 
 
@@ -100,7 +101,7 @@ def to_markdown(report, name):
     lines = [
         f"# AI evaluation: {name}", "",
         f"- Provider: `{report['provider']}` | model `{report['model']}` | prompt `{report['prompt_version']}` "
-        f"| routing rules {'ON' if report['routing_rules'] else 'OFF'} | runs {report['runs']}",
+        f"| guardrails {'ON' if report.get('guardrails', True) else 'OFF'} | routing rules {'ON' if report['routing_rules'] else 'OFF'} | runs {report['runs']}",
         f"- Generated: {report['generated_at']}",
         f"- Cases passed: **{s['cases_passed']}/{s['cases']}** (case-runs)", "",
         "| Metric | Value | Gate |", "|---|---|---|",

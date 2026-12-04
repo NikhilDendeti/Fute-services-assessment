@@ -22,7 +22,7 @@ class ComparisonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Comparison
         fields = ["id", "project", "from_version", "to_version", "from_version_number", "to_version_number",
-                  "status", "error_code", "error_message", "attempt_count", "change_count", "prompt_version",
+                  "status", "error_code", "error_message", "attempt_count", "change_count", "prompt_version", "has_warnings",
                   "created_at", "completed_at"]
 
     def get_change_count(self, obj):
@@ -33,7 +33,7 @@ class AIRunSerializer(serializers.ModelSerializer):
     class Meta:
         model = AIRun
         fields = ["id", "attempt_no", "model", "status", "tokens_in", "tokens_out", "latency_ms",
-                  "error_detail", "validation_notes", "started_at"]
+                  "error_detail", "validation_notes", "guardrail_findings", "started_at"]
 
 
 class ComparisonDetailView(APIView):

@@ -23,6 +23,7 @@ class Comparison(TenantModel):
     attempt_count = models.PositiveSmallIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    has_warnings = models.BooleanField(default=False)  # a guardrail flagged something a reviewer should read
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["from_version", "to_version"], name="uniq_comparison_pair")]
@@ -50,6 +51,7 @@ class AIRun(TenantModel):
     error_detail = models.TextField(blank=True)
     raw_response = models.TextField(blank=True)  # truncated
     validation_notes = models.JSONField(default=list, blank=True)  # e.g. dropped/inferred changes and why
+    guardrail_findings = models.JSONField(default=list, blank=True)  # what the guardrails caught on this run
     started_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
