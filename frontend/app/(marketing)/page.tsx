@@ -7,11 +7,11 @@ import { CtaBand, Faq, LandingFooter, ProblemStrip, RolesGrid, Steps, TenantsSec
 import { StickyCta } from "@/components/landing/StickyCta";
 
 export const metadata: Metadata = {
-  title: "Project Change Desk — one approved brief, every team aligned",
+  title: { absolute: "Briefline — one approved brief, every team aligned" },
   description:
     "Upload a revised project brief. AI finds exactly what changed, with evidence. A reviewer approves, and design, marketing and sales see what it means for them.",
   openGraph: {
-    title: "Project Change Desk",
+    title: "Briefline",
     description: "When the brief changes, every team knows. Once it’s approved.",
     type: "website",
   },

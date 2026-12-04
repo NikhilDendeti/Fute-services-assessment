@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Wordmark } from "@/components/Logo";
 import { CtaLink } from "./CtaLink";
 
 const LINKS = [
@@ -18,14 +19,8 @@ export function LandingNav() {
         Skip to content
       </a>
       <div className="mx-auto flex max-w-6xl items-center gap-8 px-4 py-3">
-        <Link href="/" className="flex items-center gap-3">
-          <span aria-hidden className="h-8 w-1 bg-fute" />
-          <span className="leading-tight">
-            <span className="eyebrow block" style={{ color: "var(--smoke)" }}>
-              Project
-            </span>
-            <span className="display text-xl">Change Desk</span>
-          </span>
+        <Link href="/" aria-label="Briefline home">
+          <Wordmark size={24} />
         </Link>
         <nav aria-label="Primary" className="hidden flex-1 gap-7 md:flex">
           {LINKS.map((l) => (

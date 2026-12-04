@@ -1,4 +1,8 @@
-# Project Change Desk
+# Briefline
+
+<img src="frontend/public/logo.svg" alt="Briefline" height="48" />
+
+*Project Change Desk for real-estate teams: one approved brief, every team aligned.*
 
 Design uploads a revised project brief → AI identifies the changes → an authorised reviewer approves or rejects each one → Marketing/Sales see approved changes and get in-app alerts. Multi-tenant (Alpha, Beta, …) on **one codebase**.
 

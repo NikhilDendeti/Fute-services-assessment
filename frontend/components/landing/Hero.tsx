@@ -67,7 +67,7 @@ export function Hero() {
       <FacadeLines />
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 py-16 md:py-24 lg:grid-cols-[1.15fr_1fr]">
         <div>
-          <p className="eyebrow">Project Change Desk</p>
+          <p className="eyebrow">Briefline</p>
           <h1 className="display mt-4 text-[clamp(2.5rem,6vw,4.75rem)]">
             When the brief changes, every team knows.
             <br />

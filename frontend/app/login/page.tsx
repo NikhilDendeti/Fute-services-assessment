@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { Wordmark } from "@/components/Logo";
 import { Button, ErrorBox, Eyebrow, Field, Spinner, inputClass } from "@/components/ui";
 import { errorText } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -36,7 +37,9 @@ export default function LoginPage() {
     <main className="grid flex-1 md:grid-cols-2">
       <section className="flex flex-col justify-between bg-ink px-8 py-10 text-paper md:px-14 md:py-14">
         <div>
-          <p className="eyebrow">Project Change Desk</p>
+          <Link href="/" aria-label="Briefline home">
+            <Wordmark size={28} variant="paper" />
+          </Link>
           <h1 className="display mt-6 text-4xl text-paper md:text-6xl">
             One approved brief.
             <br />

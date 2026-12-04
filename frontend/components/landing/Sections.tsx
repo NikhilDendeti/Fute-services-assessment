@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LogoMark } from "@/components/Logo";
 import { CtaLink } from "./CtaLink";
 import { FAQ, PROBLEMS, REPO_URL, ROLES, STEPS, TENANT_POINTS, TRUST } from "./content";
 import { Reveal } from "./Reveal";
@@ -159,7 +160,9 @@ export function LandingFooter() {
   return (
     <footer className="border-t border-white/15 bg-ink text-sand">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-[11px] uppercase tracking-[0.16em]">
-        <span>Project Change Desk · assessment build · synthetic data only</span>
+        <span className="flex items-center gap-3">
+          <LogoMark size={20} variant="paper" /> Briefline · assessment build · synthetic data only
+        </span>
         <span className="flex gap-6">
           <Link href="/login" className="hover:text-white">
             Sign in

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { LogoMark } from "./Logo";
 import { Button } from "./ui";
 
 type NavItem = { href: string; label: string; show: boolean };
@@ -82,8 +83,8 @@ export function Shell({ children }: { children: ReactNode }) {
               <span aria-hidden className="h-9 w-1 bg-brand" />
             )}
             <span className="leading-tight">
-              <span className="eyebrow block" style={{ color: "var(--smoke)" }}>
-                Change Desk
+              <span className="eyebrow flex items-center gap-1.5" style={{ color: "var(--smoke)" }}>
+                <LogoMark size={14} /> Briefline
               </span>
               <span className="display text-xl">{current.org.display_name}</span>
             </span>
