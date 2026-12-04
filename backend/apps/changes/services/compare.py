@@ -19,8 +19,9 @@ from apps.audit.models import record
 from apps.changes.ai import client as ai_client_module
 from apps.changes.ai.client import AIError
 from apps.changes.ai.schema import PROMPT_VERSION
-from apps.changes.ai.validators import norm, validate_changes
+from apps.changes.ai.validators import norm
 from apps.changes.models import AIRun, Change, ChangeImpact, Comparison
+from apps.changes.services.pipeline import run_pipeline
 from apps.changes.signals import comparison_completed
 from apps.projects.models import DocumentVersion, VersionFact
 from apps.tenancy.models import Department
@@ -111,10 +112,11 @@ def execute(comparison, run, model, org_settings):
 
     old_facts = {f.key: f.value for f in VersionFact.objects.filter(version=old_v)}
     new_facts = {f.key: f.value for f in VersionFact.objects.filter(version=new_v)}
-    drafts, notes = validate_changes(
+    outcome = run_pipeline(
         result.changes, old_text=old_v.content_text, new_text=new_v.content_text,
         old_facts=old_facts, new_facts=new_facts, departments=departments,
     )
+    drafts, notes = outcome.drafts, outcome.notes
 
     with transaction.atomic():
         for d in drafts:
