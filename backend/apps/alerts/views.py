@@ -9,12 +9,28 @@ from apps.rbac.constants import Perm
 
 
 class AlertSerializer(serializers.ModelSerializer):
-    project_code = serializers.CharField(source="change.project.code", read_only=True)
-    field_label = serializers.CharField(source="change.field_label", read_only=True)
+    title = serializers.SerializerMethodField()
+    href = serializers.SerializerMethodField()
+    project_code = serializers.SerializerMethodField()
 
     class Meta:
         model = Alert
-        fields = ["id", "change", "project_code", "field_label", "message", "read_at", "created_at"]
+        fields = ["id", "kind", "title", "href", "change", "comparison", "project_code", "message", "read_at",
+                  "created_at"]
+
+    def get_title(self, obj):
+        return obj.title or (obj.change.field_label if obj.change_id else "Update")
+
+    def get_href(self, obj):
+        """Where clicking the alert should go. Review alerts open the review queue for that comparison."""
+        if obj.kind == Alert.Kind.REVIEW_NEEDED and obj.comparison_id:
+            return f"/review?comparison={obj.comparison_id}"
+        return f"/changes/{obj.change_id}" if obj.change_id else "/dashboard"
+
+    def get_project_code(self, obj):
+        if obj.change_id:
+            return obj.change.project.code
+        return obj.comparison.project.code if obj.comparison_id else ""
 
 
 class AlertViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
@@ -29,7 +45,7 @@ class AlertViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Alert.objects.none()
-        qs = self._mine().select_related("change__project")
+        qs = self._mine().select_related("change__project", "comparison__project")
         if self.request.query_params.get("unread") in ("1", "true", "True"):
             qs = qs.filter(read_at__isnull=True)
         return qs

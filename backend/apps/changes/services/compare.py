@@ -14,6 +14,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.alerts.notify import notify_reviewers
 from apps.api.errors import ServiceError
 from apps.audit.models import record
 from apps.changes.ai import client as ai_client_module
@@ -136,6 +137,7 @@ def execute(comparison, run, model, org_settings):
         comparison.status = Comparison.Status.SUCCEEDED
         comparison.completed_at = timezone.now()
         comparison.save()
+        notify_reviewers(comparison, len(drafts))  # same transaction: no alert unless the changes were really saved
     record(org=org, actor=comparison.requested_by, action="comparison.succeeded", entity=comparison,
            metadata={"changes": len(drafts), "dropped_or_flagged": len(notes)})
 
