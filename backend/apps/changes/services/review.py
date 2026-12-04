@@ -5,13 +5,11 @@ so concurrent or repeated decisions cannot double-apply or bypass the rules.
 from django.db import transaction
 from django.utils import timezone
 
-from apps.alerts.models import Alert
-from apps.alerts.notify import notify_requester
 from apps.api.errors import ServiceError
 from apps.audit.models import record
 from apps.changes.models import Change, Comparison, Decision
+from apps.changes.signals import change_finalised
 from apps.rbac.constants import Perm
-from apps.rbac.models import Membership
 from apps.tenancy.services import get_org_settings
 
 
@@ -47,17 +45,17 @@ def decide_change(*, membership, change_id, decision, comment="", request=None):
 
         Decision.objects.create(org=org, change=change, decided_by=membership.user, decision=decision, comment=comment)
 
-        impact_recipients = set()
         if decision == Decision.Choice.REJECT:
             _finalise(change, Change.Status.REJECTED)
         else:
             approvals = Decision.objects.for_org(org).filter(change=change, decision=Decision.Choice.APPROVE).count()
             if approvals >= org_settings.required_approvals:
                 _finalise(change, Change.Status.APPROVED)
-                impact_recipients = _create_alerts(change)
 
-        if change.status != Change.Status.PENDING:  # final outcome: tell whoever ran the comparison
-            notify_requester(change, change.status, membership.user, comment, already_notified=impact_recipients)
+        if change.status != Change.Status.PENDING:
+            # Final outcome. Announce it; subscribers (alerts today, anything else tomorrow) react inside this same
+            # transaction. A partial approval (more approvals still required) announces nothing.
+            change_finalised.send(sender=Change, change=change, decided_by=membership.user, comment=comment)
 
         record(org=org, actor=membership.user, action=f"change.{change.status}", entity=change,
                metadata={"field": change.field_key, "status": change.status, "comment": comment[:200]},
@@ -71,18 +69,3 @@ def _finalise(change, status):
     change.save(update_fields=["status", "decided_at"])
 
 
-def _create_alerts(change):
-    """Alert every member of each affected department. Returns the set of membership ids that were notified."""
-    alerts = []
-    for impact in change.impacts.select_related("department"):
-        recipients = Membership.objects.filter(
-            org=change.org, is_active=True, department=impact.department, user__is_active=True
-        )
-        message = f"{change.field_label}: {change.old_value or '—'} → {change.new_value or '—'}. {impact.suggested_action}"
-        alerts += [
-            Alert(org=change.org, recipient=m, kind=Alert.Kind.IMPACT, change=change, impact=impact,
-                  message=message[:600])
-            for m in recipients
-        ]
-    Alert.objects.bulk_create(alerts)
-    return {a.recipient_id for a in alerts}

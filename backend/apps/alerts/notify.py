@@ -1,11 +1,13 @@
 """
-Who gets told what. Every alert is written in the same database transaction as the action that triggers it,
-so a notification can never exist for an action that rolled back, and never be missing for one that committed.
-Recipients are always members of the SAME organisation as the action.
+Who gets told what. Called from the receivers in apps/alerts/receivers.py, which react to the domain signals in
+apps/changes/signals.py. Every alert is written in the same database transaction as the action that triggers it
+(signals are sent synchronously inside it), so a notification can never exist for an action that rolled back, and
+never be missing for one that committed. Recipients are always members of the SAME organisation as the action.
 
   * review_needed -> everyone who can review (permission change.review), except the person who ran the comparison
+  * impact        -> members of each affected department when a change is approved
   * decision      -> the person who ran the comparison, when a change is finally approved or rejected
-  * impact        -> members of each affected department when a change is approved (created in services/review.py)
+                     (skipped if they already received an impact alert for that change)
 """
 from apps.alerts.models import Alert
 from apps.rbac.constants import Perm
@@ -34,6 +36,24 @@ def notify_reviewers(comparison, change_count):
         for m in recipients
     ])
     return recipients.count()
+
+
+def notify_departments(change):
+    """A change was approved: alert every member of each affected department.
+    Returns the set of membership ids that were notified (so the decision alert can skip them)."""
+    alerts = []
+    for impact in change.impacts.select_related("department"):
+        recipients = Membership.objects.filter(
+            org=change.org, is_active=True, department=impact.department, user__is_active=True
+        )
+        message = f"{change.field_label}: {change.old_value or '—'} → {change.new_value or '—'}. {impact.suggested_action}"
+        alerts += [
+            Alert(org=change.org, recipient=m, kind=Alert.Kind.IMPACT, change=change, impact=impact,
+                  message=message[:600])
+            for m in recipients
+        ]
+    Alert.objects.bulk_create(alerts)
+    return {a.recipient_id for a in alerts}
 
 
 def notify_requester(change, decision_label, decided_by, comment, already_notified=()):
