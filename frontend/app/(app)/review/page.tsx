@@ -7,6 +7,7 @@ import { ChangeCard } from "@/components/ChangeCard";
 import { Empty, ErrorBox, Loading, NoAccess, PageHeader, Tabs } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { Change, Paginated } from "@/lib/types";
+import { useOnNewAlerts } from "@/lib/useAlertEvents";
 import { useFetch } from "@/lib/useFetch";
 
 function ReviewQueue() {
@@ -30,6 +31,7 @@ function ReviewQueue() {
     pending.reload();
     rejected.reload();
   }
+  useOnNewAlerts(reloadBoth); // a new "waiting for review" alert refreshes the queue live
 
   if (!allowed) return <NoAccess what="the review queue" />;
 

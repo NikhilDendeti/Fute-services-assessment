@@ -93,9 +93,12 @@ export type StateItem = { key: string; label: string; value: string; source: str
 
 export type Alert = {
   id: string;
-  change: string;
+  kind: "impact" | "review_needed" | "decision";
+  title: string;
+  href: string;
+  change: string | null;
+  comparison: string | null;
   project_code: string;
-  field_label: string;
   message: string;
   read_at: string | null;
   created_at: string;

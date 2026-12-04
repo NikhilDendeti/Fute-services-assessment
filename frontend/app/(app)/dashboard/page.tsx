@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge, Button, Card, Empty, Eyebrow, Loading, PageHeader, SectionTitle, fmtDate } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import type { Alert, Change, Paginated, Project } from "@/lib/types";
+import { useOnNewAlerts } from "@/lib/useAlertEvents";
 import { useFetch } from "@/lib/useFetch";
 
 function greeting() {
@@ -35,6 +36,14 @@ export default function DashboardPage() {
   const approved = useFetch<Paginated<Change>>(can("change.view_approved") ? "/feed?page_size=3" : null);
   const alerts = useFetch<Paginated<Alert>>(can("alert.view") ? "/alerts?unread=true&page_size=4" : null);
   const projects = useFetch<Paginated<Project>>(can("project.view") ? "/projects?page_size=6" : null);
+
+  // refresh every card live when the bell reports a new alert (no manual reload needed)
+  useOnNewAlerts(() => {
+    pending.reload();
+    approved.reload();
+    alerts.reload();
+    projects.reload();
+  });
 
   const first = (me?.user.full_name || me?.user.email || "").split(" ")[0].split("@")[0];
   const pendingCount = pending.data?.count ?? 0;
@@ -93,9 +102,9 @@ export default function DashboardPage() {
                 {alerts.data.results.map((a) => (
                   <li key={a.id} className="border-t border-sand py-3 first:border-t-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone="purple">{a.project_code}</Badge>
-                      <Link href={`/changes/${a.change}`} className="font-medium hover:underline">
-                        {a.field_label}
+                      {a.project_code && <Badge tone="purple">{a.project_code}</Badge>}
+                      <Link href={a.href} className="font-medium hover:underline">
+                        {a.title}
                       </Link>
                       <span className="ml-auto text-xs text-smoke">{fmtDate(a.created_at)}</span>
                     </div>

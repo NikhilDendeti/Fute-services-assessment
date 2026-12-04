@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { LogoMark } from "./Logo";
@@ -21,21 +21,37 @@ function BellIcon() {
 
 function AlertsBell() {
   const [unread, setUnread] = useState(0);
+  const previous = useRef(0);
   const pathname = usePathname();
   useEffect(() => {
     let cancelled = false;
     const load = () =>
       api
         .get<{ unread: number }>("/alerts/unread-count")
-        .then((r) => !cancelled && setUnread(r.unread))
+        .then((r) => {
+          if (cancelled) return;
+          setUnread(r.unread);
+          // tell open pages (dashboard, alerts, review) to refresh their own data when something new arrives
+          if (r.unread > previous.current) window.dispatchEvent(new Event("alerts:new"));
+          previous.current = r.unread;
+        })
         .catch(() => {});
     load();
-    const id = setInterval(load, 30000);
+    // Near-real-time: poll every 10 s while the tab is visible (pausing in background tabs saves requests),
+    // and refresh immediately when the user returns to the tab or the window regains focus.
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 10000);
+    const onVisible = () => document.visibilityState === "visible" && load();
     window.addEventListener("alerts:changed", load); // fired when alerts are marked read
+    window.addEventListener("focus", load);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       clearInterval(id);
       window.removeEventListener("alerts:changed", load);
+      window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [pathname]);
   return (
