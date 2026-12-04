@@ -9,7 +9,7 @@ Design uploads a revised project brief → **AI** finds exactly what changed, wi
 | | |
 |---|---|
 | **Live app** | https://briefline.up.railway.app |
-| **API** | https://fute-backend-production.up.railway.app (API docs are switched off in production) |
+| **API** | Served through the app at https://briefline.up.railway.app/api/v1 (for example [`/api/v1/health/ready`](https://briefline.up.railway.app/api/v1/health/ready)); interactive API docs are switched off in production |
 | **Source** | https://github.com/NikhilDendeti/Fute-services-assessment |
 | **Stack** | Next.js 16 · Django 5 + DRF · PostgreSQL · OpenAI · Railway |
 | **Data** | Synthetic only (Cedar Heights and Maple Court are fictional) |
@@ -62,7 +62,7 @@ The public landing page (`/`) also has an in-browser interactive demo that needs
 | Invalid files, missing data, AI timeouts handled; pending state preserved; retry | Clear 422 errors; failed comparison keeps versions, writes **no partial changes**; `POST /comparisons/{id}/retry` |
 | Credentials in environment variables | `django-environ`; nothing secret in the repo; refuses to start in production with the default key |
 | Config for name, branding, approval settings | `OrganisationSettings` (display name, colour, comment-required, self-approval ban, required approvals, limits, timezone) |
-| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (65 tests in total) |
+| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (67 tests in total) |
 | Cloud deployment | Railway (frontend + backend + PostgreSQL): [`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md) |
 | README: setup, env var names, architecture sketch, schema, tests, limitations, AI usage and cost | This file |
 
@@ -138,7 +138,7 @@ Measured on the live deployment (Cedar Heights V1 → V2, `gpt-4o-mini`): about 
 ## Security and access control
 
 - **Isolation and permissions:** every tenant query is organisation-scoped (cross-org objects return 404); permissions are checked on the server and deny by default.
-- **Authentication:** session cookies (`Secure`, `HttpOnly`, `SameSite=Lax`), CSRF enforced, session rotated on login, identical errors for known and unknown emails.
+- **Authentication:** session cookies (`Secure`, `HttpOnly`, `SameSite=Lax`), CSRF enforced, session rotated on login, identical errors for known and unknown emails. Passwords set by admins must be at least 10 characters, not common, not all digits, and must not contain or resemble the person's name or email; failures return a clear 400 with the reasons.
 - **Brute-force protection:** database-backed lockout per account (5 failures in 15 minutes), shared across workers. It does not trust `X-Forwarded-For` by default, so spoofing that header cannot bypass it. Covered by tests.
 - **Audit trail:** uploads, comparisons, decisions, role and member changes, sign-ins, failed sign-ins and lockouts are recorded per organisation.
 - **Hardening:** Django admin and API docs are not mounted in production; exact `ALLOWED_HOSTS`; HSTS; the frontend sends a Content-Security-Policy (`frame-ancestors 'none'`), `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy`.
@@ -213,7 +213,7 @@ Full list with defaults: [`backend/.env.example`](backend/.env.example) and [`do
 cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
-**65 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications` (who is told what), `test_signals` (decoupling, event payloads, atomic rollback), `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
+**67 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications` (who is told what), `test_signals` (decoupling, event payloads, atomic rollback), `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
 
 ### Onboard an organisation (no code change)
 ```powershell
