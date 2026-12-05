@@ -162,12 +162,16 @@ export default function DashboardPage() {
       <section className="mt-12">
         <Eyebrow>How it works</Eyebrow>
         <ol className="mt-3 grid gap-px bg-sand sm:grid-cols-2 lg:grid-cols-4">
+          {/* Only the steps this role takes part in: Marketing and Sales just see the outcome. */}
           {[
-            ["01", "Upload", "Design uploads the revised project brief as a new version. Nothing is overwritten."],
-            ["02", "Compare", "AI lists every change with evidence from both versions. Uncertain items are flagged."],
-            ["03", "Review", "An authorised reviewer approves or rejects each change, with a comment."],
-            ["04", "Align", "Approved changes become current. Affected departments are alerted."],
-          ].map(([n, t, d]) => (
+            can("version.upload") && ["Upload", "Design uploads the revised project brief as a new version. Nothing is overwritten."],
+            can("comparison.run") && ["Compare", "AI lists every change with evidence from both versions. Uncertain items are flagged."],
+            canReview && ["Review", "An authorised reviewer approves or rejects each change, with a comment."],
+            ["Align", "Approved changes become current. Affected departments are alerted."],
+          ]
+            .filter((step): step is string[] => Array.isArray(step))
+            .map(([t, d], i) => [String(i + 1).padStart(2, "0"), t, d])
+            .map(([n, t, d]) => (
             <li key={n} className="bg-paper p-4">
               <span className="text-xs font-semibold tracking-[0.2em] text-fute">{n}</span>
               <h3 className="display mt-1 text-lg">{t}</h3>

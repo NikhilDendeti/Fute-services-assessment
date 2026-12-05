@@ -183,7 +183,7 @@ export default function ProjectDetailPage() {
               ))}
             </dl>
           ) : (
-            <Empty>No baseline yet. Upload the first brief.</Empty>
+            <Empty>{can("version.upload") ? "No baseline yet. Upload the first brief." : "Nothing here yet. This fills in once the first brief and its approved changes are in."}</Empty>
           )}
           <p className="mt-3 text-xs text-smoke">Only approved changes update this view.</p>
         </Card>
