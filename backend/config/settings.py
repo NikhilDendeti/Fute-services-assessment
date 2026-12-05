@@ -42,6 +42,10 @@ if env("RAILWAY_ENVIRONMENT", default=""):
 # checker calls the container over plain HTTP and would be redirected (and fail). The platform edge serves HTTPS.
 SECURE_HSTS_SECONDS = env.int("HSTS_SECONDS", default=31536000 if BEHIND_PROXY and not DEBUG else 0)
 
+# --- One-click demo sign-in (login page cards). Off by default; needs DEMO_PASSWORD too. See apps/accounts/demo.py
+DEMO_LOGIN_ENABLED = env.bool("DEMO_LOGIN_ENABLED", default=False)
+DEMO_PASSWORD = env("DEMO_PASSWORD", default="")
+
 # --- Surfaces that should not be public in production (off unless DEBUG, or explicitly enabled) ---
 ENABLE_ADMIN = env.bool("ENABLE_ADMIN", default=DEBUG)
 ENABLE_API_DOCS = env.bool("ENABLE_API_DOCS", default=DEBUG)

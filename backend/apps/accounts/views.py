@@ -7,7 +7,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import ratelimit
+from apps.accounts import demo, ratelimit
 from apps.accounts.models import User
 from apps.api.errors import ServiceError
 from apps.audit.models import record
@@ -90,6 +90,35 @@ class LoginView(APIView):
         login(request._request, user)
         request.user = user
         audit_auth_event(request, "auth.login", email=email, user=user, actor=user)
+        return Response(me_payload(request))
+
+
+class DemoAccountsView(APIView):
+    """Which demo accounts can be opened with one click. Empty unless demo sign-in is switched on."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"enabled": demo.demo_enabled(), "accounts": demo.demo_accounts()})
+
+
+class DemoLoginView(APIView):
+    """Sign in as a listed demo account using the server-held demo password. 404 when disabled or not listed."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = str(request.data.get("email", "")).strip().lower()
+        if not demo.is_demo_account(email):
+            raise ServiceError("not_found", "Demo sign-in is not available.", 404)
+        user = authenticate(request._request, username=email, password=settings.DEMO_PASSWORD)
+        if user is None or not user.is_active:  # the password was changed after seeding: fall back to normal login
+            raise ServiceError("demo_unavailable", "Demo sign-in is unavailable. Use your email and password.", 409)
+        login(request._request, user)
+        request.user = user
+        audit_auth_event(request, "auth.demo_login", email=email, user=user, actor=user)
         return Response(me_payload(request))
 
 
