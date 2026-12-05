@@ -10,6 +10,7 @@ type AuthState = {
   loading: boolean;
   can: (permission: string) => boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginDemo: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   switchOrg: (slug: string) => Promise<void>;
 };
@@ -58,6 +59,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(await fetchMe());
   }, []);
 
+  const loginDemo = useCallback(async (email: string) => {
+    setOrgSlugStored(null);
+    await api.post<Me>("/auth/demo-login", { email });
+    setMe(await fetchMe());
+  }, []);
+
   const logout = useCallback(async () => {
     await api.post("/auth/logout");
     setOrgSlugStored(null);
@@ -76,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     can: (p) => !!me?.current?.permissions.includes(p),
     login,
+    loginDemo,
     logout,
     switchOrg,
   };

@@ -5,16 +5,47 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Wordmark } from "@/components/Logo";
 import { Button, ErrorBox, Eyebrow, Field, Spinner, inputClass } from "@/components/ui";
-import { errorText } from "@/lib/api";
+import { api, errorText } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import type { DemoAccount } from "@/lib/types";
+
+const ROLE_NOTE: Record<string, string> = {
+  designer: "Uploads briefs, runs AI",
+  reviewer: "Approves or rejects",
+  marketing: "Sees approved changes",
+  sales: "Sees approved changes",
+  org_admin: "Settings, roles, audit",
+};
 
 export default function LoginPage() {
-  const { me, loading, login } = useAuth();
+  const { me, loading, login, loginDemo } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState<DemoAccount[]>([]);
+  const [opening, setOpening] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Only returns accounts when the server has demo sign-in switched on; failures just hide the cards.
+    api
+      .get<{ enabled: boolean; accounts: DemoAccount[] }>("/auth/demo-accounts")
+      .then((r) => setDemo(r.enabled ? r.accounts : []))
+      .catch(() => setDemo([]));
+  }, []);
+
+  async function openDemo(email: string) {
+    setOpening(email);
+    setError(null);
+    try {
+      await loginDemo(email);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setOpening(null);
+    }
+  }
 
   useEffect(() => {
     if (!loading && me?.current) router.replace("/dashboard");
@@ -94,6 +125,39 @@ export default function LoginPage() {
               )}
             </Button>
           </form>
+          {demo.length > 0 && (
+            <div className="mt-8" aria-label="Demo accounts">
+              <p className="mb-3 border-t border-sand pt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-smoke">
+                Or try a demo account: one click signs you in
+              </p>
+              {[...new Set(demo.map((d) => d.org))].map((org) => (
+                <div key={org} className="mb-4">
+                  <p className="mb-2 text-xs text-smoke">{demo.find((d) => d.org === org)?.org_name}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {demo
+                      .filter((d) => d.org === org)
+                      .map((d) => (
+                        <button
+                          key={d.email}
+                          type="button"
+                          disabled={opening !== null || busy}
+                          onClick={() => openDemo(d.email)}
+                          aria-label={`Sign in as ${d.org_name} ${d.role_name}`}
+                          className="border border-sand bg-white p-3 text-left hover:border-ink disabled:opacity-60"
+                        >
+                          <span className="flex items-center gap-2 text-sm font-semibold">
+                            {opening === d.email && <Spinner />}
+                            {d.role_name}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-smoke">{ROLE_NOTE[d.role] ?? d.email}</span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              ))}
+              <p className="text-xs text-smoke">Demo accounts hold synthetic data only.</p>
+            </div>
+          )}
           <p className="mt-6 text-xs leading-relaxed text-smoke">
             Access is limited to your organisation. You will only see your own projects.
           </p>

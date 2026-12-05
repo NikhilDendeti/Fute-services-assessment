@@ -111,6 +111,8 @@ export type Alert = {
   created_at: string;
 };
 
+export type DemoAccount = { email: string; name: string; org: string; org_name: string; role: string; role_name: string };
+
 export type Department = { id: string; key: string; name: string };
 
 export type OrgSettings = {
