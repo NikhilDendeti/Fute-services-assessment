@@ -157,7 +157,17 @@ export default function ProjectDetailPage() {
         }
       />
 
-      <Pipeline steps={steps} />
+      {can("version.view") || can("comparison.view") ? (
+        <Pipeline steps={steps} />
+      ) : (
+        // Teams that only consume approved changes (Marketing, Sales) do not upload, compare or review,
+        // so the four-step pipeline would show steps they can neither see nor act on.
+        <p className="mb-8 border-l-4 border-green-700 bg-green-50 px-3 py-2 text-sm text-green-900">
+          {approvedCount
+            ? `${approvedCount} approved change${approvedCount === 1 ? " is" : "s are"} current for this project. You are alerted when a change that affects your team is approved.`
+            : "No changes have been approved yet. You are alerted when a change that affects your team is approved."}
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
