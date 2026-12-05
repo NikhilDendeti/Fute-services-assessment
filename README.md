@@ -26,7 +26,7 @@ Design uploads a revised project brief → **AI** finds exactly what changed, wi
 | Beta Reviewer | `reviewer@beta.test` | `7UNWk-QJHDC-KbW7N-gRs6H` | Beta Estates | Reviewer in a **different** organisation (isolation check) |
 | Alpha Org Admin *(extra)* | `orgadmin@alpha.test` | `7UNWk-QJHDC-KbW7N-gRs6H` | Alpha Developments | Settings, members, roles, audit log |
 
-Sign in at the live app, or run locally (see [Run locally](#run-locally)). A browser holds one session per site, so sign out before switching accounts.
+On the sign-in page, **click any demo account card to sign in with one click** (no copy-pasting). The cards are shown when `DEMO_LOGIN_ENABLED=true`; the password stays on the server and only the listed seed accounts can be opened this way. You can also type the email and password above, or run locally (see [Run locally](#run-locally)). A browser holds one session per site, so sign out before switching accounts.
 
 ---
 
@@ -62,7 +62,7 @@ The public landing page (`/`) also has an in-browser interactive demo that needs
 | Invalid files, missing data, AI timeouts handled; pending state preserved; retry | Clear 422 errors; failed comparison keeps versions, writes **no partial changes**; `POST /comparisons/{id}/retry` |
 | Credentials in environment variables | `django-environ`; nothing secret in the repo; refuses to start in production with the default key |
 | Config for name, branding, approval settings | `OrganisationSettings` (display name, colour, comment-required, self-approval ban, required approvals, limits, timezone) |
-| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (128 tests in total) |
+| One test for access control, one for workflow / AI parsing | `tests/test_access_control.py`, `tests/test_workflow.py`, `tests/test_ai_and_files.py` (134 tests in total) |
 | Cloud deployment | Railway (frontend + backend + PostgreSQL): [`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md) |
 | README: setup, env var names, architecture sketch, schema, tests, limitations, AI usage and cost | This file |
 
@@ -240,6 +240,7 @@ npm run dev                       # http://localhost:3000
 | `AI_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `AI_TIMEOUT_SECONDS`, `AI_MAX_ATTEMPTS`, `AI_MAX_INPUT_CHARS` | backend | AI integration (`AI_PROVIDER=fake` runs offline) |
 | `AI_KILL_SWITCH`, `AI_GUARDRAILS_ENABLED` | backend | Emergency controls: stop all new AI comparisons (503) / switch the guardrail layer off (default on) |
 | `BOOTSTRAP_DEMO`, `DEMO_PASSWORD` | backend | Seed the demo organisations and users on start (idempotent, never deletes data) |
+| `DEMO_LOGIN_ENABLED` | backend | `true` shows one-click demo accounts on the sign-in page (needs `DEMO_PASSWORD`; off by default; turn off after the review) |
 | `ENABLE_ADMIN`, `ENABLE_API_DOCS`, `LOGIN_MAX_FAILURES_PER_EMAIL`, `LOGIN_LOCKOUT_SECONDS`, `TRUSTED_PROXY_COUNT`, `HSTS_SECONDS` | backend | Security options |
 | `BACKEND_URL` | frontend | Where Next.js proxies `/api/*` (read at **build** time) |
 
@@ -250,7 +251,7 @@ Full list with defaults: [`backend/.env.example`](backend/.env.example) and [`do
 cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
-**128 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_guardrails` (every guardrail, injection and benign corpora, kill switch, no auto-approval), `test_routing` and `test_routing_api` (matching, isolation, defaults, admin API, alerts), `test_evals` (harness and gates), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications` (who is told what), `test_signals` (decoupling, event payloads, atomic rollback), `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
+**134 tests**: `test_access_control` (isolation and roles), `test_workflow` (end-to-end review flow), `test_ai_and_files` (AI validation, timeout and retry, bad files, quota), `test_guardrails` (every guardrail, injection and benign corpora, kill switch, no auto-approval), `test_routing` and `test_routing_api` (matching, isolation, defaults, admin API, alerts), `test_evals` (harness and gates), `test_rbac_admin` (roles, members, onboarding), `test_security` (lockout, hidden admin, proxy handling), `test_notifications` (who is told what), `test_signals` (decoupling, event payloads, atomic rollback), `test_timezone`, `test_hardening_fixes`. The AI is faked in tests. `TEST_DATABASE_URL=postgres://...` runs the suite on PostgreSQL.
 
 ### Onboard an organisation (no code change)
 ```powershell
